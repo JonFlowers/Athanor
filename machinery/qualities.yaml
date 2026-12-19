@@ -1,0 +1,79 @@
+# Proposed checks for the first validator experiment. No runner consumes this file yet.
+version: 1
+scope: SPEC-001
+spec: specs/SPEC-001.md
+experiment: improvement/experiments/EXP-001.md
+# guidance = described in the working agreement, planned = needs new machinery.
+# required = necessary to claim a successful experiment, advisory = report separately.
+# Enforcement status concerns the repository merge boundary, not tool availability.
+qualities:
+  - id: QLT-001
+    name: CLI contract
+    criteria: [A1, A2, A3, A4, A5, A6, A7]
+    priority: required
+    status: planned
+    check: Exercise the built binary with every specified input variant, including paths containing spaces.
+    reject_if: Any exit code, stdout or stderr violates the approved contract, or a failure panics.
+    evidence: Per-case fixture ID, exit code and captured streams.
+
+  - id: QLT-002
+    name: Side-effect-free validation
+    criteria: [A1, A2, A3, A4, A5, A7]
+    priority: required
+    status: planned
+    check: Compare input bytes before and after each invocation. Observe network and process attempts in an isolated run.
+    reject_if: An input changes, the validator attempts network access or invokes an agent.
+    evidence: File comparison and sandbox event log including denied attempts.
+
+  - id: QLT-003
+    name: Rust build and test discipline
+    priority: required
+    status: guidance
+    commands:
+      - cargo fmt --check
+      - cargo clippy --all-targets -- -D warnings
+      - cargo test
+    check: Run from the candidate checkout with stable Rust and record tool versions.
+    reject_if: Any command fails or the expected integration tests do not run.
+    evidence: Command exit codes, logs and test inventory.
+
+  - id: QLT-004
+    name: Safe first-party Rust
+    priority: required
+    status: guidance
+    check: Verify that every first-party target forbids unsafe code and compile a disposable negative example per target.
+    reject_if: A target permits unsafe Rust or the example fails for an unrelated reason.
+    evidence: Target inventory and compiler diagnostics for the unsafe-code lint.
+
+  - id: QLT-005
+    name: Test effectiveness
+    priority: required
+    status: planned
+    check: Run the frozen acceptance suite against the clean candidate and each EXP-001 fault separately.
+    reject_if: A seeded fault survives or the intended assertion cannot be shown to detect it.
+    evidence: Baseline and per-seed results naming the failing assertion.
+
+  - id: QLT-006
+    name: Approval and evidence integrity
+    priority: required
+    status: planned
+    check: Verify human approval of the spec revision, candidate identity, evaluator revision and independent review against trusted records.
+    reject_if: Evidence is missing or stale, scope changed without approval, or the implementer can replace the authoritative checks.
+    evidence: Approval reference, commit IDs, reviewer identity and protected-change rehearsal.
+
+  - id: QLT-007
+    name: Rust learning guide
+    priority: required
+    status: guidance
+    check: Compare learning/SPEC-001/guide.md with learning/TEMPLATE.md and run its executable examples against the candidate.
+    reject_if: The guide is missing, misstates observed behaviour or contains a failing runnable example.
+    evidence: Guide revision, example transcripts and teaching review. Learner completion is optional.
+
+  - id: QLT-008
+    name: Windows portability
+    priority: advisory
+    status: planned
+    criteria: [A7]
+    check: Repeat the valid path-with-spaces case in Windows PowerShell and compare with Bash.
+    reject_if: The Windows result diverges from A7.
+    evidence: Platform and shell versions, invocation and output, or an explicit untested status.
