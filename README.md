@@ -1,11 +1,34 @@
 # Athanor
 
-See [Cloud setup](CLOUD.md) for the first session.
-A Rust CLI for running a spec-driven AI software factory. Agents write all code, tests and teaching material. Jonathan owns requirements, architecture decisions and approvals. He has engineering leadership and distributed systems experience and is learning Rust.
+Athanor is an experimental Rust software factory. Its first command checks a local YAML specification before work begins. A valid document grants no permission to execute a task.
 
-## First Codex session
+## Validate a specification
 
-Read AGENTS.md and specs/SPEC-001.md. Check Git, rustc, Cargo, rustfmt and Clippy availability. Report anything missing and suggest the smallest cloud setup fix. Inspect existing files and preserve unrelated work. Present the expected CLI output, ambiguities, test plan and proposed dependencies. Ask Jonathan to approve SPEC-001 or revise it. No implementation until approval. If approved, carry the task through verification, review and the lesson. Leave the diff for Jonathan to review.
+With [Rust installed](CLOUD.md), run these commands from the repository root.
+
+### Bash
+
+```bash
+cargo build --locked
+./target/debug/athanor spec validate examples/valid.yaml
+./target/debug/athanor spec validate examples/blank-title.yaml
+echo "$?"
+```
+
+### PowerShell
+
+```powershell
+cargo build --locked
+.\target\debug\athanor.exe spec validate examples/valid.yaml
+.\target\debug\athanor.exe spec validate examples/blank-title.yaml
+$LASTEXITCODE
+```
+
+The first file prints `Valid SPEC-002` and exits 0. The second reports a problem with `title` on stderr and exits 1. Incorrect invocation exits 2. Failures leave stdout empty.
+
+Use a UTF-8 YAML mapping with `id`, `title`, `requirements` and `acceptance_criteria`. IDs use `SPEC-` and three ASCII digits. Both lists must contain non-blank strings. Quote text that YAML would interpret as a number, boolean or null. The [command contract](specs/reviews/SPEC-001-r2.md) specifies the 1 MiB input and 32-level nesting limits.
+
+Run `bash scripts/check.sh` for local verification. Read the [Rust walkthrough](learning/SPEC-001/guide.md) after reviewing the behaviour. Jonathan owns requirements, architecture and merge decisions. Agents write the implementation, tests and teaching material.
 
 ## What we want to learn
 
