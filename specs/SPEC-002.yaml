@@ -1,0 +1,32 @@
+# Draft for Jonathan. No implementation authorised.
+id: SPEC-002
+title: List specifications
+requirements:
+  - 'Run athanor spec list <directory> locally with one non-empty directory argument. Do not modify files, use the network or invoke agents.'
+  - 'Select only immediate regular files with lowercase .yaml or .yml extensions. Ignore symlink entries, directories and all other entries.'
+  - 'Apply SPEC-001 revision 2 validation rules and limits to each selected file. Require unique IDs across the selection.'
+  - 'Complete discovery, validation and duplicate checks before writing stdout. On success exit 0 with empty stderr.'
+  - 'In ascending ID order emit each ID, one tab, its title and one LF as UTF-8. Trim title whitespace and replace each internal run of Unicode whitespace with one ASCII space.'
+  - 'On invocation, discovery or input failure leave stdout empty and report the problem on stderr without a panic.'
+acceptance_criteria:
+  - 'L1 An empty directory exits 0 with both streams empty.'
+  - 'L2 For a.yml containing SPEC-012 titled Last and z.yaml containing SPEC-003 titled First, stdout is exactly SPEC-003\tFirst\nSPEC-012\tLast\n using tab and LF bytes.'
+  - 'L3 A directory with spaces works. Ignore SPEC-001.md, uppercase extensions, nested YAML, symlink entries and unrelated files even if their contents are invalid.'
+  - 'L4 A decoded title of "  One\t\n  Two  " produces the title One Two with exactly one tab and one LF in the entire record.'
+  - 'L5 Malformed YAML, a schema violation or an unreadable selected file alongside valid files each cause exit 1 with the failing path and cause and no partial listing.'
+  - 'L6 Two files sharing an ID cause exit 1 with that ID and both paths.'
+  - 'L7 A missing or unreadable directory, a regular file supplied as the directory or a directory enumeration error causes exit 1 with path and cause.'
+  - 'L8 A missing, empty or extra argument causes exit 2 with usage on stderr.'
+  - 'L9 Existing validation tests pass. Directory contents and input bytes remain unchanged on success and failure.'
+# Open decisions outside the contract
+# Decide whether to follow a symlink supplied as the directory itself.
+# Decide whether to report one or all independent errors and in what order.
+# Decide how to handle terminal control characters other than whitespace.
+# Dependency and risk
+# The validator returns only an ID. Recover titles without changing validation
+# semantics. Buffering many large titles may exhaust memory.
+# Evidence to collect
+# Run athanor spec validate specs/SPEC-002.yaml and expect Valid SPEC-002,
+# exit 0 and empty stderr. Record L1-L9 against the built binary.
+# Rust lesson
+# How can owned Strings outlive the input buffer while awaiting sorting?
