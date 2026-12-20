@@ -44,3 +44,8 @@ Can one engineering director delegate delivery while maintaining quality and lea
 6. Trial Athanor on Relay, a separate Rust communications platform with simulated providers. First flow accepts an email, persists it, queues delivery and reports status. Later test retries, tenant isolation and idempotency under concurrency.
 
 These are roadmap ideas. Do not implement future milestones or create Relay in the first task.
+
+
+## Coordination site
+
+The [coordination workspace](apps/coordination/README.md) lives under `apps/coordination/`, with its own Node dependencies and checks. Develop and review it in this repository alongside the Rust CLI. See [SPEC-002](specs/SPEC-002.md) for the migration scope and [the walkthrough](learning/SPEC-002/guide.md) for source, runtime and data boundaries. GitHub pushes do not automatically deploy the live Site.

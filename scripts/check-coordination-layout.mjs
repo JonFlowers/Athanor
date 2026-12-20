@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+const root=new URL('../',import.meta.url);
+const app=new URL('apps/coordination/',root);
+for(const path of ['app/page.tsx','app/model.ts','app/api/workspace/route.ts','db/schema.ts','drizzle/0000_omniscient_rage.sql','package-lock.json','worker/index.ts','tests/spec-links.test.mjs'])assert.ok(existsSync(new URL(path,app)),`M1: missing ${path}`);
+const pkg=JSON.parse(readFileSync(new URL('package.json',app)));
+for(const name of ['dev','build','test','typecheck','db:migrate:local'])assert.ok(pkg.scripts[name],`M2: missing ${name}`);
+const hosting=JSON.parse(readFileSync(new URL('.openai/hosting.json',app)));
+assert.equal(hosting.project_id,'appgprj_6b2838e0e4e48191841a56794bde63a4');assert.equal(hosting.d1,'DB');
+const ignore=readFileSync(new URL('.gitignore',app),'utf8');for(const name of ['/node_modules/','/dist/','/.wrangler/','/.sites-runtime/','.env*'])assert.ok(ignore.includes(name),`M3: missing exclusion ${name}`);
+const readme=readFileSync(new URL('README.md',app),'utf8');assert.match(readme,/15a8c19f6f8cef2f07060bd7460911ee29983153/);assert.match(readme,/do not automatically deploy/i);
+assert.match(readFileSync(new URL('README.md',root),'utf8'),/apps\/coordination/);
+assert.ok(existsSync(new URL('Cargo.toml',root)));assert.ok(existsSync(new URL('learning/SPEC-002/guide.md',root)));
+console.log('SPEC-002 layout and migration contracts passed (M1–M5 structural checks).');
