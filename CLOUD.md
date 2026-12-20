@@ -33,6 +33,8 @@ If a check fails, retain the error and check the task user's PATH, toolchain and
 
 ## Fetch and verify the validator
 
+Prefer an unprivileged runner. On Unix, the A5 permission test checks that the CLI can read a valid file, then removes access and expects a permission diagnostic. When running as root, the test launches a copy of the binary under UID and GID 65534. The runner must allow that identity change and provide an executable temporary directory with traversable parents. If the container restricts either, run the suite as an ordinary user. The test remains mandatory on Unix.
+
 Use the candidate's committed manifest and lockfile. A checkout missing either is incomplete for application verification. Never regenerate the lockfile to make a check pass. Fetch dependencies during provisioning with access to `index.crates.io` and `static.crates.io` if needed.
 
 ```bash

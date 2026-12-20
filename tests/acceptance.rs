@@ -59,6 +59,15 @@ impl Trial {
             .args(args)
             .output()
             .unwrap();
+        self.observe(id, out, status, stdout)
+    }
+    fn observe(
+        &mut self,
+        id: &str,
+        out: std::process::Output,
+        status: i32,
+        stdout: &str,
+    ) -> String {
         let err = String::from_utf8_lossy(&out.stderr);
         eprintln!(
             "{id} exit={:?} stdout={:?} stderr={err:?}",
@@ -353,17 +362,44 @@ fn a5_files() {
 #[cfg(unix)]
 #[test]
 fn a5_permission() {
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::{
+        fs::{MetadataExt, PermissionsExt},
+        process::CommandExt,
+    };
+
     let mut t = Trial::new();
     let p = t.dir.join("private.yaml");
     fs::write(&p, SAMPLE).unwrap();
+
+    // Root can bypass mode 000. Give the child a traversable directory and
+    // a copy of the binary even when the checkout is private to root.
+    let binary = env!("CARGO_BIN_EXE_athanor");
+    let root_owned = fs::metadata(&p).unwrap().uid() == 0;
+    let mut cli = if root_owned {
+        let copy = t.dir.join("athanor");
+        fs::copy(binary, &copy).unwrap();
+        fs::set_permissions(&copy, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::set_permissions(&t.dir, fs::Permissions::from_mode(0o711)).unwrap();
+        let mut command = Command::new(copy);
+        command.gid(65534).uid(65534);
+        command
+    } else {
+        Command::new(binary)
+    };
+    cli.current_dir(&t.dir)
+        .args(["spec", "validate", "private.yaml"]);
+
+    // Prove the same child can read this exact path before removing access.
+    fs::set_permissions(&p, fs::Permissions::from_mode(0o644)).unwrap();
+    t.observe("A5.readable", cli.output().unwrap(), 0, "Valid SPEC-002\n");
     fs::set_permissions(&p, fs::Permissions::from_mode(0o000)).unwrap();
-    assert_eq!(
-        fs::read(&p).unwrap_err().kind(),
-        std::io::ErrorKind::PermissionDenied,
-        "run as an unprivileged user"
-    );
-    let err = t.path("A5.permission", Path::new("private.yaml"), None);
+    if !root_owned {
+        assert_eq!(
+            fs::read(&p).unwrap_err().kind(),
+            std::io::ErrorKind::PermissionDenied
+        );
+    }
+    let err = t.observe("A5.permission", cli.output().unwrap(), 1, "");
     t.check("A5.permission", "path", err.contains("private.yaml"));
     t.check(
         "A5.permission",
