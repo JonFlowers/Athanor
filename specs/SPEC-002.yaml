@@ -1,0 +1,18 @@
+id: SPEC-002
+title: List specifications
+requirements:
+  - Run athanor spec list <directory> locally without modifying files or invoking agents.
+  - Inspect only immediate regular files with lowercase .yaml or .yml extensions. Ignore symlinks, subdirectories and other entries.
+  - Validate every selected file using the SPEC-001 rules. Require unique specification IDs.
+  - On success print each ID, one tab, the title and one LF in ascending ID order. Render each run of title whitespace as one space and trim surrounding whitespace.
+  - On failure leave stdout empty. Report the problem on stderr without a panic.
+acceptance_criteria:
+  - An empty directory produces an empty list with exit 0 and empty stderr.
+  - Files named in reverse ID order produce exact ID-sorted lines with exit 0 and empty stderr.
+  - A directory containing spaces works. Unrelated Markdown, nested YAML and symlinks are ignored.
+  - A multiline title with tabs produces one output line with one tab separator.
+  - An invalid or unreadable YAML file among valid files gives exit 1 with the path and cause and no partial listing.
+  - Duplicate IDs give exit 1 with the ID and both paths.
+  - A missing or unreadable directory or a file passed as the directory gives exit 1 with path and cause.
+  - Missing or extra arguments give exit 2 and usage on stderr.
+  - Existing validation tests still pass and input bytes remain unchanged.

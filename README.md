@@ -1,5 +1,7 @@
 # Athanor
 
+New agent session? Read the [handover](HANDOVER.md) for the current task and the [six-phase roadmap](ROADMAP.md) for the original plan.
+
 Athanor is an experimental Rust software factory. Its first command checks a local YAML specification before work begins. A valid document grants no permission to execute a task.
 
 ## Validate a specification
