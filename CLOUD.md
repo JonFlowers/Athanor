@@ -1,28 +1,57 @@
 # Athanor in the cloud
 
-## Set up once
+## Provision the environment
 
-1. Create a private GitHub repository named athanor. Commit the contents of the Athanor folder at the repository root. Include .devcontainer and .gitignore. Check that README.md and .devcontainer/devcontainer.json are visible at the top level and under .devcontainer respectively.
-2. In the repository choose Code → Codespaces → Create codespace on main. Start with the smallest available machine. The container runs scripts/setup.sh. In its terminal check rustc --version and cargo clippy --version. There is no Cargo project until the first feature is approved and implemented.
-3. In [Codex Cloud](https://chatgpt.com/codex), connect GitHub and select this repository. In the cloud environment use the default image and set the setup command to `bash scripts/setup.sh`. Use the same command for maintenance when available. The Codespaces configuration applies only to Codespaces. Both environments need rustup and access to the Rust distribution servers during setup.
-4. Send the prompt below. For the first implementation Cargo must resolve new dependencies. If needed, allow limited agent access to index.crates.io and static.crates.io for crates.io dependencies. Keep secrets out of the environment. Commit Cargo.lock with the CLI so subsequent setups can fetch the locked dependencies. Revisit network access after bootstrap.
+Use a clean Linux checkout of the exact candidate with Git, Bash, rustup and a native linker. Keep secrets out of build and test processes. Codex Cloud and Codespaces have separate filesystems and setup hooks. The Codespaces devcontainer invokes `bash scripts/setup.sh` on creation. Codex setup and maintenance must be configured separately by an authorised operator.
 
-## First task
-
-> Read README.md, AGENTS.md, specs/SPEC-001.md and learning/TEMPLATE.md. Check the Rust tools, explain what the first command will do, propose dependencies and a test plan, and identify any unclear requirements. Stop for my approval of SPEC-001 before editing. Once approved, write the tests and implementation, run all checks, review the diff and produce learning/SPEC-001/guide.md. Show me the evidence and leave the merge decision to me.
-
-## Review a lesson
-
-Codex Cloud and Codespaces have separate filesystems. Once you have reviewed the Codex diff, open a pull request from Codex. In a clean Codespace for this repository, check out the PR using its number (replace 12 below). Inspect the diff before running code.
+The current setup script and `rust-toolchain.toml` follow moving stable. A successful setup alone cannot guarantee Rust 1.100.1 in the next task. Prefer an image with the exact toolchain already installed. If absent, an authorised provisioning step can run the following command once per clean image, with access to the Rust distribution service.
 
 ```bash
-gh pr checkout 12
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test --locked
-cargo run --locked -- spec validate examples/valid.yaml
+rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
 ```
 
-Expect `Valid SPEC-002`. Read learning/SPEC-001/guide.md beside the implementation. Try changing a copy of the example to contain an empty title. Predict the exit status and inspect it with `echo $?` immediately after the command.
+## Check each fresh session
 
-Stop the Codespace when finished to conserve compute. Stored environments can still use storage quota. Save work to Git before deleting an environment. Repository instructions are guidance. Independent CI, protected tests and enforced approvals remain future work.
+Run the following blocks in order in one Bash session at the repository root. The first checks the actual task user's tools. It accepts the installed stable alias only when it resolves to the exact release. Otherwise it requires the numbered installation. No default override is needed.
+
+```bash
+set -eu
+git --version
+rustup toolchain list
+toolchain=1.100.1
+if rustup run stable rustc -V | grep -q '^rustc 1\.100\.1 '; then
+    toolchain=stable
+fi
+rustup run "$toolchain" rustc -Vv
+rustup run "$toolchain" rustc -V | grep '^rustc 1\.100\.1 '
+rustup run "$toolchain" cargo -V | grep '^cargo 1\.100\.1 '
+rustup run "$toolchain" cargo fmt --version
+rustup run "$toolchain" cargo clippy --version
+```
+
+If a check fails, retain the error and check the task user's PATH, toolchain and setup logs. Correct the approved image or provisioning hook and repeat in a new session. Record the candidate revision and tool versions. Two independent cold starts are needed to demonstrate repeatability.
+
+## Fetch and verify the validator
+
+Use the candidate's committed manifest and lockfile. A checkout missing either is incomplete for application verification. Never regenerate the lockfile to make a check pass. Fetch dependencies during provisioning with access to `index.crates.io` and `static.crates.io` if needed.
+
+```bash
+test -f Cargo.toml
+test -f Cargo.lock
+rustup run "$toolchain" cargo fetch --locked
+```
+
+Use the populated Cargo cache under the same task identity. Run in an isolated environment with network access disabled. Cargo offline mode only controls Cargo's own dependency access.
+
+```bash
+export CARGO_NET_OFFLINE=true
+rustup run "$toolchain" cargo metadata --frozen --format-version 1 > /dev/null
+rustup run "$toolchain" cargo fmt --check
+rustup run "$toolchain" cargo clippy --locked --all-targets -- -D warnings
+rustup run "$toolchain" cargo test --locked
+rustup run "$toolchain" cargo build --frozen
+git diff --exit-code HEAD -- Cargo.lock
+./target/debug/athanor spec validate examples/valid.yaml
+```
+
+The last command should exit 0, print `Valid SPEC-002` on one line and leave stderr empty. The path assumes Cargo's default target directory. Record test names and results alongside the demonstration. A local run cannot establish independent evaluation or merge approval. See [README](README.md) for the CLI demonstration and [the Rust guide](learning/SPEC-001/guide.md) for optional study after the delivery decision.

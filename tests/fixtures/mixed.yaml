@@ -1,0 +1,4 @@
+id: SPEC-002
+title: Example
+requirements: [text, 42]
+acceptance_criteria: [text]

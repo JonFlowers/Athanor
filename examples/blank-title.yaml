@@ -1,0 +1,6 @@
+id: SPEC-002
+title: "   "
+requirements:
+  - Display each specification ID and title
+acceptance_criteria:
+  - An empty directory produces an empty list

@@ -1,0 +1,10 @@
+[package]
+name = "athanor"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+yaml-rust2 = { version = "=0.13.2", default-features = false }
+
+[lints.rust]
+unsafe_code = "forbid"
