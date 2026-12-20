@@ -1,4 +1,14 @@
 id: SPEC-002
 title: "   "
-requirements: [text]
-acceptance_criteria: [text]
+user_story: I want to see which specifications are available in my directory.
+
+examples:
+  - given: My specs directory is empty
+    when: I list specifications
+    then: I see an empty list
+
+constraints:
+  - Display each specification ID and title
+
+out_of_scope:
+  - Editing specifications

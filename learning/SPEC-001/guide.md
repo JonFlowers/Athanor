@@ -158,19 +158,45 @@ The fragment `fs::metadata(path)?` extracts successful metadata or returns an I/
 
 [The YAML module](../../src/yaml.rs) interprets parser events instead of first deserialising the file into a generic map. During the [parser probe](../../specs/reviews/cycle-3/parser.md), the high-level loader turned both plain `NULL` and quoted `"NULL"` into strings. The former is null in the Core schema and cannot be a title. Reading scalar style lets the validator distinguish them. An owned ID can be returned independently of the parser's lifetime. The success arm writes it to stdout and drops it at the end of the arm.
 
+### Validate the specification itself
+
+- Run `cargo test --locked --test acceptance validates_its_own_specification`.
+- The test passes the path to [SPEC-001](../../specs/SPEC-001.yaml) directly to the CLI and expects `Valid SPEC-001`.
+- The old test extracted YAML fragments from Markdown. That hid a mismatch between the document and the parser. Running the whole file exposed the error `unknown field "user_story"`.
+- In `yaml::validate`, the pattern `"title" | "user_story"` gives both fields the same text check. The final loop checks that each required key appeared.
+
+### Follow an incomplete example through the CLI
+
+Run `cargo test --locked --test acceptance identifies_the_missing_then_in_the_second_example -- --nocapture`.
+The test passes when the CLI rejects the second example with exit 1 and
+`examples[2].then is required` on stderr. See the missing outcome scenario in
+[SPEC-001](../../specs/SPEC-001.yaml).
+
+In [the acceptance test](../../tests/acceptance.rs), `with_examples` builds a
+complete spec. [Cli::input](../../tests/support/mod.rs) writes it to a temporary
+file, runs the binary and checks that the bytes survive unchanged. Rust's
+`assert_eq!` reports a failure immediately if the exit code differs.
+
+In [check_example](../../src/yaml.rs), each call owns a fresh
+[`HashSet`](https://doc.rust-lang.org/std/collections/struct.HashSet.html).
+Inserting a decoded key moves its string into the set. The set drops when the
+call returns. Why start fresh? Otherwise the first example's `then` could
+hide a missing outcome in the second, or its `given` could make the next
+one look like a duplicate. The test checks the position as well as the key.
+
 ## 6. What deserves a test?
 
 Run one integration test first, then the project checks.
 
 ```bash
-cargo test --locked --test acceptance a2_fields -- --exact
+cargo test --locked --test acceptance identifies_blank_titles_invalid_ids_and_missing_fields -- --exact
 bash scripts/check.sh
 ```
 
 Here `--test acceptance` chooses the integration test target. Cargo passes `--exact` to the test runner after the separator. Expect one selected test to pass. That one Rust test launches the CLI repeatedly with different invalid documents. The [check script](../../scripts/check.sh) also checks formatting, runs Clippy, runs the full suite, verifies the expected acceptance tests ran and exercises the built binary.
 
 
-The compiler checks that the path and text borrows remain valid. It cannot prove that the diagnostic went to the intended stream or that exactly three ASCII digits followed the prefix. The [acceptance tests](../../tests/acceptance.rs) start a separate process to observe status, output and file bytes. Compare `a2_fields` with `a7_paths` to see why a successful parse alone is insufficient.
+The compiler checks that the path and text borrows remain valid. It cannot prove that the diagnostic went to the intended stream or that exactly three ASCII digits followed the prefix. The [acceptance tests](../../tests/acceptance.rs) start a separate process to observe status, output and file bytes. Compare `identifies_blank_titles_invalid_ids_and_missing_fields` with `validates_paths_with_spaces_without_changing_the_file` to see why a successful parse alone is insufficient.
 
 ## Check your understanding
 

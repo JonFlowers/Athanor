@@ -1,0 +1,99 @@
+id: SPEC-001
+title: Validate a specification
+user_story: Before an agent acts on a feature, I want to catch missing or malformed requirements.
+
+examples:
+  # The validator accepts its own specification
+  # Test: validates_its_own_specification
+  - given: I have the validator spec in specs/SPEC-001.yaml
+    when: I run athanor spec validate specs/SPEC-001.yaml
+    then: I see Valid SPEC-001 and the command succeeds
+
+  # A valid spec prints its ID
+  # Test: prints_the_spec_id_when_validation_succeeds
+  - given: I saved the listing spec as examples/valid.yaml
+    when: I run athanor spec validate examples/valid.yaml
+    then: I see Valid SPEC-002 and the command succeeds
+
+  # A blank title is flagged
+  # Test: identifies_blank_titles_invalid_ids_and_missing_fields
+  - given: I left the title blank in examples/blank-title.yaml
+    when: I validate the file
+    then: The error tells me to fill in the title
+
+  # An empty constraints list is rejected
+  # Test: rejects_empty_or_invalid_constraints_and_scope_lists
+  - given: I saved a spec with an empty constraints list
+    when: I validate the file
+    then: The error identifies constraints
+
+  # A duplicate title is reported
+  # Test: reports_duplicate_titles_and_other_yaml_errors
+  - given: I accidentally entered the title twice
+    when: I validate the file
+    then: The error identifies the duplicate title
+
+  # A missing file is named in the error
+  # Test: names_the_file_and_explains_why_it_cannot_be_read
+  - given: I mistyped the filename as absent.yaml
+    when: I run athanor spec validate absent.yaml
+    then: The error names absent.yaml and says it cannot be found
+
+  # Omitting the path shows how to use the command
+  # Test: shows_usage_when_the_path_is_missing_or_arguments_are_invalid
+  - given: I have a spec ready to check
+    when: I run athanor spec validate without a path
+    then: I see the command usage and get exit code 2
+
+  # A path with spaces works and the file stays unchanged
+  # Test: validates_paths_with_spaces_without_changing_the_file
+  - given: I saved the listing spec in a folder called with spaces
+    when: I run athanor spec validate "with spaces/example.yaml"
+    then: I see Valid SPEC-002 and the file stays unchanged
+
+  # A spec without examples is rejected
+  # Test: rejects_a_spec_without_examples
+  - given: I saved my spec without any examples
+    when: I validate my spec
+    then: I see an error saying the spec needs examples
+
+  # The second example is missing its expected outcome
+  # Test: identifies_the_missing_then_in_the_second_example
+  - given: My second example has no expected outcome
+    when: I validate my spec
+    then: The error identifies the missing then step in the second example
+
+  # Two complete examples are accepted
+  # Test: accepts_multiple_examples_with_reordered_steps
+  - given: I described listing both an empty directory and one containing a spec
+    when: I validate the listing spec
+    then: I see Valid SPEC-002
+
+constraints:
+  # Files and YAML
+  - Read one local regular file without changing it. Accept absolute and relative paths, symlinks and dash-prefixed filenames.
+  - Preserve native paths when opening files. Use replacement characters only for display.
+  - Accept up to 1 MiB of UTF-8 including an optional leading byte order mark.
+  - Require one YAML 1.2 Core document with a mapping at the root. Allow comments, block or flow style and any key order.
+  - Count the root as level one. Reject nesting beyond 32 levels before checking fields.
+  - Reject duplicate decoded keys, non-string keys, explicit tags, anchors, aliases and merge keys.
+
+  # Required fields
+  - Require exactly id, title, user_story, examples, constraints and out_of_scope. Match case exactly.
+  - Require SPEC- followed by exactly three ASCII digits for id, with no surrounding whitespace.
+  - Require text for title and user_story.
+  - Require at least one example with exactly three text fields per item, given, when and then.
+  - Require constraints and out_of_scope to be non-empty lists of text. Allow repeated items.
+  - Reject text that is blank after trimming Unicode whitespace. Never convert numbers, booleans or null to text.
+
+  # Command results
+  - 'Require exactly spec validate and one non-empty path. For invalid arguments, exit 2 and print Usage: athanor spec validate <path> before opening any file.'
+  - On success, exit 0 and print only Valid <id> followed by LF on stdout. Leave stderr empty.
+  - For file or validation errors, exit 1. Identify the path and cause, YAML syntax error and line number, or offending field and reason.
+  - Number examples from one when reporting errors, as in examples[2].then.
+  - On failure, leave stdout empty and end the diagnostic on stderr with LF. One diagnostic is enough. Never panic.
+
+out_of_scope:
+  - Options, standard input, remote files, devices and concurrent file replacement.
+  - Network access, database access and file writes.
+  - Assessing example quality, checking cross-references, executing steps, granting approvals or invoking agents.

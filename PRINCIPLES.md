@@ -1,6 +1,6 @@
 # How Athanor delegates engineering work
 
-Athanor asks whether one engineering lead can delegate a complete feature, judge its behaviour in one sitting and still learn Rust. Our first trial is [EXP-001](improvement/experiments/EXP-001.md), using the [specification validator](specs/SPEC-001.md).
+Athanor asks whether one engineering lead can delegate a complete feature, judge its behaviour in one sitting and still learn Rust. Our first trial is [EXP-001](improvement/experiments/EXP-001.md), using the [specification validator](specs/SPEC-001.yaml).
 
 This is our interpretation of [Hyper-Agentic Engineering](https://hyperagentic.org/). We use *machinery* to mean the checks, tools and records that make a particular outcome trustworthy. Athanor can share a runner across products. Each product owns its definition of correct behaviour. A CLI exit code matters here. Delivery deduplication will matter in Relay.
 

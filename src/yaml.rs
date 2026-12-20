@@ -164,24 +164,59 @@ fn text(event: Event) -> Option<String> {
     }
 }
 
+fn check_example(parser: &mut Events<'_>, item: Event, index: usize) -> Result<(), Error> {
+    let path = format!("examples[{index}]");
+    if !matches!(item, Event::MappingStart(..)) {
+        return Err(Error::Field(path, "must be a mapping"));
+    }
+
+    const STEPS: [&str; 3] = ["given", "when", "then"];
+    let mut seen = HashSet::new();
+    loop {
+        let event = next(parser)?;
+        if event == Event::MappingEnd {
+            break;
+        }
+        let key = text(event).ok_or_else(|| Error::Field(path.clone(), "keys must be strings"))?;
+        let field = format!("{path}.{key}");
+        if !STEPS.contains(&key.as_str()) {
+            return Err(Error::Unknown(field));
+        }
+        if !seen.insert(key) {
+            return Err(Error::Duplicate(field));
+        }
+        if text(next(parser)?).is_none_or(|s| s.trim().is_empty()) {
+            return Err(Error::Field(field, "must be a non-blank string"));
+        }
+    }
+    for step in STEPS {
+        if !seen.contains(step) {
+            return Err(Error::Field(format!("{path}.{step}"), "is required"));
+        }
+    }
+    Ok(())
+}
+
 fn check_list(parser: &mut Events<'_>, key: &str) -> Result<(), Error> {
     if !matches!(next(parser)?, Event::SequenceStart(..)) {
         return Err(Error::Field(key.into(), "must be a list"));
     }
-    let mut empty = true;
+    let mut count = 0;
     loop {
         let item = next(parser)?;
         if item == Event::SequenceEnd {
-            return if empty {
+            return if count == 0 {
                 Err(Error::Field(key.into(), "must not be empty"))
             } else {
                 Ok(())
             };
         }
-        if text(item).is_none_or(|s| s.trim().is_empty()) {
+        count += 1;
+        if key == "examples" {
+            check_example(parser, item, count)?;
+        } else if text(item).is_none_or(|s| s.trim().is_empty()) {
             return Err(Error::Field(key.into(), "items must be non-blank strings"));
         }
-        empty = false;
     }
 }
 
@@ -221,16 +256,22 @@ pub fn validate(input: &str) -> Result<String, Error> {
                 }
                 id = value;
             }
-            "title" => {
+            "title" | "user_story" => {
                 if text(next(&mut parser)?).is_none_or(|s| s.trim().is_empty()) {
                     return Err(Error::Field(key, "must be a non-blank string"));
                 }
             }
-            "requirements" | "acceptance_criteria" => check_list(&mut parser, &key)?,
+            "constraints" | "out_of_scope" | "examples" => check_list(&mut parser, &key)?,
             _ => return Err(Error::Unknown(key)),
         }
     }
-    for key in ["title", "requirements", "acceptance_criteria"] {
+    for key in [
+        "title",
+        "user_story",
+        "constraints",
+        "out_of_scope",
+        "examples",
+    ] {
         if !seen.contains(key) {
             return Err(Error::Field(key.into(), "is required"));
         }
@@ -295,14 +336,14 @@ mod tests {
 
     #[test]
     fn decoded_keys_and_styles() {
-        let valid = r#"{"\u0069d": SPEC-001, title: "NULL", requirements: [x], acceptance_criteria: ['1']}"#;
+        let valid = r#"{"\u0069d": SPEC-001, title: "NULL", user_story: List specs, constraints: [x], out_of_scope: ['1'], examples: [{given: x, when: y, then: z}]}"#;
         assert_eq!(validate(valid).unwrap(), "SPEC-001");
         assert!(matches!(
-            validate(&valid.replace('}', ", id: SPEC-003}")),
+            validate(&valid.replace("title:", "id: SPEC-003, title:")),
             Err(Error::Duplicate(_))
         ));
         assert!(
-            matches!(validate(&valid.replace("requirements", "π")), Err(Error::Unknown(key)) if key == "π")
+            matches!(validate(&valid.replace("constraints", "π")), Err(Error::Unknown(key)) if key == "π")
         );
     }
 

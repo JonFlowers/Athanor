@@ -2,6 +2,8 @@
 
 Athanor is an experimental Rust software factory. Its first command checks a local YAML specification before work begins. A valid document grants no permission to execute a task.
 
+Read [SPEC-001 · Validate a specification](specs/SPEC-001.md) for the user story, examples and constraints.
+
 ## Validate a specification
 
 With [Rust installed](CLOUD.md), run these commands from the repository root.
@@ -26,7 +28,9 @@ $LASTEXITCODE
 
 The first file prints `Valid SPEC-002` and exits 0. The second reports a problem with `title` on stderr and exits 1. Incorrect invocation exits 2. Failures leave stdout empty.
 
-Use a UTF-8 YAML mapping with `id`, `title`, `requirements` and `acceptance_criteria`. IDs use `SPEC-` and three ASCII digits. Both lists must contain non-blank strings. Quote text that YAML would interpret as a number, boolean or null. The [command contract](specs/reviews/SPEC-001-r2.md) specifies the 1 MiB input and 32-level nesting limits.
+- Validate the [validator’s own spec](specs/SPEC-001.yaml) with `cargo run --locked -- spec validate specs/SPEC-001.yaml`. Expect `Valid SPEC-001`.
+- Follow the [spec writing guide](specs/writing-guide.md) and [sample YAML file](examples/valid.yaml).
+- Run `cargo test --test acceptance example` to check example validation.
 
 Run `bash scripts/check.sh` for local verification. Read the [Rust walkthrough](learning/SPEC-001/guide.md) after reviewing the behaviour. Jonathan owns requirements, architecture and merge decisions. Agents write the implementation, tests and teaching material.
 

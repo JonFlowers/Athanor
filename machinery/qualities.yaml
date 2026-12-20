@@ -1,7 +1,7 @@
 # Proposed checks for the first validator experiment. No runner consumes this file yet.
 version: 1
 scope: SPEC-001
-spec: specs/SPEC-001.md
+spec: specs/SPEC-001.yaml
 experiment: improvement/experiments/EXP-001.md
 # guidance = described in the working agreement, planned = needs new machinery.
 # required = necessary to claim a successful experiment, advisory = report separately.
