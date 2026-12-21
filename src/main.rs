@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod scan;
 mod yaml;
 
 use std::env;
@@ -35,6 +36,13 @@ fn read_input(path: &Path) -> io::Result<String> {
 fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let path = match args.as_slice() {
+        [command, root] if command == "scan" && !root.is_empty() => {
+            return scan::run(Path::new(root));
+        }
+        [command, ..] if command == "scan" => {
+            let _ = writeln!(io::stderr(), "Usage: athanor scan <root>");
+            return ExitCode::from(2);
+        }
         [command, action, name]
             if command == "spec" && action == "validate" && !name.is_empty() =>
         {

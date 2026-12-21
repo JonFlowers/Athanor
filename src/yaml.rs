@@ -42,9 +42,7 @@ fn next(parser: &mut Events<'_>) -> Result<Event, Error> {
     }
 }
 
-// Check syntax and structural limits before field validation. A second pass
-// avoids retaining a tree of attacker-controlled size or losing scalar styles.
-fn check_structure(input: &str) -> Result<(), Error> {
+pub(crate) fn check_characters(input: &str) -> Result<(), Error> {
     // A literal NUL can masquerade as end-of-stream in the scanner.
     if let Some(i) = input.find(|c| {
         matches!(c,
@@ -55,6 +53,13 @@ fn check_structure(input: &str) -> Result<(), Error> {
         let breaks = prefix.matches(['\r', '\n']).count() - prefix.matches("\r\n").count();
         return Err(Error::Character(1 + breaks));
     }
+    Ok(())
+}
+
+// Check syntax and structural limits before field validation. A second pass
+// avoids retaining a tree of attacker-controlled size or losing scalar styles.
+fn check_structure(input: &str) -> Result<(), Error> {
+    check_characters(input)?;
     // The event parser consumes version directives without checking the major
     // version. Inspect only header tokens, never directive-like scalar text.
     if input.contains("%YAML") {
@@ -128,7 +133,7 @@ fn decimal(s: &str) -> bool {
     }
 }
 
-fn plain_text(s: &str) -> bool {
+pub(crate) fn plain_text(s: &str) -> bool {
     if matches!(
         s,
         "" | "~"
