@@ -1,4 +1,4 @@
-use super::{Artefact, Diagnostic};
+use super::{Artefact, Diagnostic, Mode, model};
 use crate::{LIMIT, yaml};
 use std::io::{self, BufRead, BufReader, Read};
 use yaml_rust2::{
@@ -130,7 +130,7 @@ fn load(text: &str) -> Option<YamlLoader> {
     (loader.documents().len() == 1).then_some(loader)
 }
 
-pub(super) fn parse(header: &Header, path: &str) -> Result<Artefact, Diagnostic> {
+pub(super) fn parse(header: &Header, path: &str, mode: Mode) -> Result<Artefact, Diagnostic> {
     let problem = |code, message: String| Diagnostic {
         path: path.to_owned(),
         code,
@@ -181,5 +181,9 @@ pub(super) fn parse(header: &Header, path: &str) -> Result<Artefact, Diagnostic>
             Some(field("status")?)
         },
         path: path.to_owned(),
+        links: match mode {
+            Mode::Scan => Vec::new(),
+            Mode::Model => model::links(fields),
+        },
     })
 }

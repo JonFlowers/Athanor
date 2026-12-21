@@ -1,5 +1,6 @@
 mod files;
 mod header;
+mod model;
 
 use serde::Serialize;
 use std::{
@@ -9,6 +10,12 @@ use std::{
     process::ExitCode,
 };
 
+#[derive(Clone, Copy)]
+pub enum Mode {
+    Scan,
+    Model,
+}
+
 #[derive(Serialize)]
 struct Artefact {
     id: String,
@@ -17,6 +24,8 @@ struct Artefact {
     title: String,
     status: Option<String>,
     path: String,
+    #[serde(skip)]
+    links: Vec<model::Link>,
 }
 
 #[derive(Serialize)]
@@ -32,7 +41,7 @@ struct Inventory {
     diagnostics: Vec<Diagnostic>,
 }
 
-fn inventory(root: &Path) -> io::Result<Inventory> {
+fn inventory(root: &Path, mode: Mode) -> io::Result<Inventory> {
     let mut output = Inventory::default();
     let mut groups: BTreeMap<String, Vec<Artefact>> = BTreeMap::new();
     for path in files::candidates(root)? {
@@ -47,7 +56,7 @@ fn inventory(root: &Path) -> io::Result<Inventory> {
                 code: "read_error",
                 message: "Cannot read document".into(),
             }),
-            Ok(Some(header)) => match header::parse(&header, &path) {
+            Ok(Some(header)) => match header::parse(&header, &path, mode) {
                 Ok(entry) => groups.entry(entry.id.clone()).or_default().push(entry),
                 Err(problem) => output.diagnostics.push(problem),
             },
@@ -70,21 +79,31 @@ fn inventory(root: &Path) -> io::Result<Inventory> {
     Ok(output)
 }
 
-fn print_inventory(root: &Path) -> io::Result<ExitCode> {
-    let output = inventory(root)?;
+fn print_inventory(root: &Path, mode: Mode) -> io::Result<ExitCode> {
+    let output = inventory(root, mode)?;
     let mut stdout = io::stdout().lock();
-    serde_json::to_writer(&mut stdout, &output)?;
+    let complete = match mode {
+        Mode::Scan => {
+            serde_json::to_writer(&mut stdout, &output)?;
+            output.diagnostics.is_empty()
+        }
+        Mode::Model => {
+            let model = model::resolve(&output);
+            serde_json::to_writer(&mut stdout, &model)?;
+            model.is_complete()
+        }
+    };
     writeln!(stdout)?;
     stdout.flush()?;
-    Ok(if output.diagnostics.is_empty() {
+    Ok(if complete {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
     })
 }
 
-pub fn run(root: &Path) -> ExitCode {
-    print_inventory(root).unwrap_or_else(|err| {
+pub fn run(root: &Path, mode: Mode) -> ExitCode {
+    print_inventory(root, mode).unwrap_or_else(|err| {
         let _ = writeln!(io::stderr(), "Cannot scan {}: {err}", root.display());
         ExitCode::FAILURE
     })

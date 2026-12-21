@@ -29,6 +29,28 @@ The command prints one JSON object with artefacts sorted by ID and diagnostics s
 
 Read [SPEC-004](specs/SPEC-004.md) for the contract and [the Rust lesson](learning/SPEC-004/guide.md) for slices, Option and buffered reading. Run the lesson examples with `rustdoc --edition 2024 --test learning/SPEC-004/guide.md`.
 
+## Connect workflow artefacts
+
+Run `cargo run --locked --quiet -- model .` from a checkout root. This adds relationships and relationship diagnostics to the inventory. The original `scan` command continues to ignore relationship fields.
+
+Add any of these optional fields inside an existing `athanor` mapping. Each reference names an artefact ID in the same checkout, including its exact case.
+
+```yaml
+  parent: SPEC-012
+  depends_on: [TASK-029]
+  relates_to: [REVIEW-008]
+```
+
+A link points from the declaring document to its target. For example, [SPEC-005](specs/SPEC-005.md) declares a dependency on [SPEC-004](specs/SPEC-004.md). The model emits this entry in `relationships`.
+
+```json
+{"source":"SPEC-005","kind":"depends_on","target":"SPEC-004"}
+```
+
+The model reports malformed links, self-references and unavailable targets in `relationship_diagnostics` while preserving valid links. Cyclic parent or dependency links stay visible with a diagnostic for each affected edge. A relationship never changes an artefact's status or grants approval.
+
+The same exit codes apply as for scan. On exit 1 with JSON, check both diagnostic arrays. See the [Rust walkthrough](learning/SPEC-005/guide.md) for how the model resolves links and identifies cycles.
+
 ## Validate a specification
 
 With [Rust installed](CLOUD.md), run these commands from the repository root.
