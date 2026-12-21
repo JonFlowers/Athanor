@@ -1,6 +1,33 @@
 # Athanor
 
-Athanor is an experimental Rust software factory. Its first command checks a local YAML specification before work begins. A valid document grants no permission to execute a task.
+Athanor builds a read-only inventory of workflow artefacts for a project dashboard. It also validates individual YAML specifications. Neither command grants permission to execute work.
+
+## Scan a checkout
+
+With Git on PATH and [Rust installed](CLOUD.md), run this from the Git working tree root in Bash or PowerShell.
+
+```sh
+cargo run --locked --quiet -- scan .
+```
+
+The scanner reads local edits and new files visible to Git. It skips ignored untracked paths, links and submodules. Run it on a trusted local checkout. Each Markdown document can opt in anywhere in the tree. For example, start a file with the following header and write any body after it.
+
+```yaml
+---
+athanor:
+  version: 1
+  id: TASK-033
+  type: task
+  title: Implement email delivery
+  status: in_progress
+---
+```
+
+Only status is optional among these five fields. Quote strings that look like YAML numbers, booleans or nulls. The header between delimiters may contain up to 1 MiB. To limit resource use, the scanner rejects YAML beyond 128 nested collections or an expansion budget of 4,194,304 units (one per node plus scalar bytes, including alias copies).
+
+The command prints one JSON object with artefacts sorted by ID and diagnostics sorted by path. Exit 0 means success. Exit 1 with JSON means some documents failed and valid entries are still available. Exit 1 with empty stdout means the scan failed, for example because Git could not enumerate the tree completely. Exit 2 indicates incorrect usage. Git warnings on stderr are treated conservatively as enumeration failures.
+
+Read [SPEC-004](specs/SPEC-004.md) for the contract and [the Rust lesson](learning/SPEC-004/guide.md) for slices, Option and buffered reading. Run the lesson examples with `rustdoc --edition 2024 --test learning/SPEC-004/guide.md`.
 
 ## Validate a specification
 
@@ -34,7 +61,7 @@ Run `bash scripts/check.sh` for local verification. Read the [Rust walkthrough](
 
 Can one engineering director delegate delivery while maintaining quality and learning Rust? For each feature record human interventions, failed checks, rework, review findings and time or cost where measurable. Distinguish unavailable data from zero. Track learning separately through explanations and review exercises.
 
-## Proposed sequence
+## Earlier software factory proposal (historical)
 
 1. Bootstrap with Codex Cloud, this brief, a testable spec and a human decision. Build only SPEC-001 first.
 2. Add spec creation and listing. Design approval records tied to exact spec revisions. A status field alone must never authorise execution.
