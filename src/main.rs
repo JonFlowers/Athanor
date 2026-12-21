@@ -37,7 +37,14 @@ fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let path = match args.as_slice() {
         [command, root] if command == "scan" && !root.is_empty() => {
-            return scan::run(Path::new(root));
+            return scan::run(Path::new(root), scan::Mode::Scan);
+        }
+        [command, root] if command == "model" && !root.is_empty() => {
+            return scan::run(Path::new(root), scan::Mode::Model);
+        }
+        [command, ..] if command == "model" => {
+            let _ = writeln!(io::stderr(), "Usage: athanor model <root>");
+            return ExitCode::from(2);
         }
         [command, ..] if command == "scan" => {
             let _ = writeln!(io::stderr(), "Usage: athanor scan <root>");
