@@ -108,3 +108,12 @@ pub fn run(root: &Path, mode: Mode) -> ExitCode {
         ExitCode::FAILURE
     })
 }
+
+pub(crate) fn check_root(root: &Path) -> io::Result<()> {
+    files::candidates(root).map(drop)
+}
+
+pub(crate) fn model_bytes(root: &Path) -> io::Result<Vec<u8>> {
+    let output = inventory(root, Mode::Model)?;
+    Ok(serde_json::to_vec(&model::resolve(&output))?)
+}

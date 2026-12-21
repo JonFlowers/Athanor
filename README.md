@@ -1,6 +1,25 @@
 # Athanor
 
-Athanor builds a read-only inventory of workflow artefacts for a project dashboard. It also validates individual YAML specifications. Neither command grants permission to execute work.
+Athanor turns workflow artefacts in a local Git checkout into a read-only dashboard. It also validates individual YAML specifications. No command grants permission to execute work.
+
+## Open the project dashboard
+
+With [Rust](CLOUD.md) and Git installed, run this from the repository root in Bash or PowerShell.
+
+```sh
+cargo run --locked --quiet -- serve .
+```
+
+Open the printed URL on the same computer. The default is `http://127.0.0.1:4173/`. Use `serve . --port 0` to choose an available port or pass a specific port. Keep the process running and press Ctrl+C to stop it. The binary includes the page, styles and JavaScript. No Node installation, database or internet connection is needed to use the built dashboard.
+
+- **Browse** by ID, title or relative path, then narrow the results by type and status. Counts at the top cover the whole checkout.
+- Select an ID and follow prerequisites, dependants, parents, children or citations. Press Escape to return to the original row.
+- **Needs attention** includes excluded documents and link problems. Valid artefacts remain accessible when the inventory is partial.
+- **Refresh** reads local edits. A failed refresh leaves the previous snapshot visible with its original timestamp and a stale warning.
+
+Use a trusted checkout on a trusted computer. The server listens only on IPv4 loopback and checks the Host and Origin headers. It has no login. Other processes on that computer can request the model. Forwarded Codespaces hosts and remote access are unsupported. The page reads the same metadata as `athanor model`. It does not display document bodies or query Codex or GitHub.
+
+See [SPEC-006](specs/SPEC-006.md) and the [Rust walkthrough](learning/SPEC-006/guide.md). Run `bash scripts/check.sh` for project checks. With port 4173 free, `cargo test --locked --test serve -- --include-ignored` also exercises the fixed port. For browser checks, run `cargo build --locked` followed by `python3 tests/dashboard.py` with Python Playwright and Chromium installed. The test uses disposable repositories and a headless browser at 1280 and 375 CSS pixels.
 
 ## Scan a checkout
 

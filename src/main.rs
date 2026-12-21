@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod scan;
+mod serve;
 mod yaml;
 
 use std::env;
@@ -36,6 +37,7 @@ fn read_input(path: &Path) -> io::Result<String> {
 fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let path = match args.as_slice() {
+        [command, rest @ ..] if command == "serve" => return serve::run(rest),
         [command, root] if command == "scan" && !root.is_empty() => {
             return scan::run(Path::new(root), scan::Mode::Scan);
         }

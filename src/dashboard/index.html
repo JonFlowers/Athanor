@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Project dashboard · Athanor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/dashboard.css">
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M6 8v8m12-8c0 7-12 3-12 8"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="reload" viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6m-5 5a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/></symbol>
+    <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.2"/></symbol>
+    <symbol id="lens" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 2v7h7M8 13h8m-8 4h6"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+  <header><div class="wrap top">
+    <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+      <path fill="#bcb5ff" d="M2 31 16 4h5l-9 27Z"/>
+      <path fill="#8271ff" d="M16 4h5l14 27H25Z"/>
+      <path fill="#e1dfff" d="M12 31 21 20l8 11Z"/>
+    </svg>
+    <b>Athanor</b>
+    <span class="checkout"><svg class="icon"><use href="#branch"/></svg>Local checkout</span>
+    <span class="readonly"><svg class="icon"><use href="#eye"/></svg>Read-only</span>
+  </div></header>
+  <main class="wrap">
+    <div class="heading">
+      <h1>Project dashboard</h1>
+      <time></time>
+      <button id="refresh" class="primary"><svg class="icon" aria-hidden="true"><use href="#reload"/></svg><span>Refresh</span></button>
+    </div>
+    <div role="alert" id="error" hidden></div>
+    <p role="status" id="notice">Loading project…</p>
+    <section id="metrics" aria-label="Project totals" hidden>
+      <div class="metric violet">Artefacts<strong></strong>
+        <svg class="art" viewBox="0 0 100 90" aria-hidden="true">
+          <g stroke-linejoin="round">
+            <path class="light" d="M12 56 50 37l38 19-38 20Z"/>
+            <path class="mid" d="M12 43 50 24l38 19-38 20Z"/>
+            <path class="solid" d="M12 30 50 11l38 19-38 20Z"/>
+            <path class="shine" d="m30 30 20-10 20 10-20 11Z"/>
+          </g>
+        </svg>
+      </div>
+      <div class="metric teal">Relationships<strong></strong>
+        <svg class="art" viewBox="0 0 100 90" aria-hidden="true">
+          <path class="line" d="M24 26 50 44 80 21M20 67l30-23 26 22"/>
+          <path class="line faint" stroke-dasharray="3 4" d="M24 26 80 21 76 66 20 67Z"/>
+          <circle class="mid" cx="24" cy="26" r="9"/><circle class="solid" cx="80" cy="21" r="8"/>
+          <circle class="light" cx="20" cy="67" r="8"/><circle class="mid" cx="76" cy="66" r="10"/>
+          <circle fill="white" cx="50" cy="44" r="16"/><circle class="solid" cx="50" cy="44" r="13"/><circle fill="white" cx="50" cy="44" r="5"/>
+        </svg>
+      </div>
+      <div class="metric amber">Document issues<strong></strong>
+        <svg class="art" viewBox="0 0 100 90" aria-hidden="true">
+          <rect class="light" transform="rotate(-12 42 49)" x="22" y="20" width="44" height="58" rx="6"/>
+          <path class="paper" d="M39 11h21l15 15v40a6 6 0 0 1-6 6H39a6 6 0 0 1-6-6V17a6 6 0 0 1 6-6Z"/>
+          <path class="mid" d="M60 11v11q0 4 4 4h11Z"/><path class="line" d="M44 34h19m-19 9h15m-15 9h9"/>
+          <circle class="solid" cx="73" cy="61" r="15"/><path class="shine" d="M73 53v9m0 6v.2"/>
+        </svg>
+      </div>
+      <div class="metric rose">Link issues<strong></strong>
+        <svg class="art" viewBox="0 0 100 90" aria-hidden="true">
+          <g transform="rotate(-43 50 45)">
+            <rect class="line thick" x="9" y="30" width="49" height="30" rx="15"/>
+            <rect class="line thick front" x="42" y="30" width="49" height="30" rx="15"/>
+            <path class="line" d="M34 45h32"/>
+          </g>
+          <path class="line" d="m29 17 7 10M17 30l10 5m44 38-7-10m19-3-10-5"/>
+        </svg>
+      </div>
+    </section>
+    <div id="partial" hidden>Partial inventory <button id="inspect">View issues</button></div>
+    <div id="workspace" hidden>
+      <section class="panel" id="inventory" aria-label="Project inventory">
+        <nav aria-label="Views">
+          <button id="browse" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#list"/></svg>Browse</button>
+          <button id="attention" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#alert"/></svg>Needs attention<span aria-hidden="true" id="badge"></span></button>
+        </nav>
+        <div id="catalogue">
+          <div id="filters">
+            <label class="search"><svg class="icon"><use href="#lens"/></svg><input id="query" type="search" aria-label="Search ID, title or path" placeholder="Search ID, title or path"></label>
+            <label><select id="type" aria-label="Type"></select><svg class="icon"><use href="#down"/></svg></label>
+            <label><select id="status" aria-label="Status"></select><svg class="icon"><use href="#down"/></svg></label>
+            <button id="clear" disabled>Clear</button>
+          </div>
+          <div class="grid labels" aria-hidden="true"><span>ID</span><span>Title</span><span>Type</span><span>Status</span></div>
+          <div id="rows"></div>
+          <div id="empty" class="empty" hidden></div>
+          <div id="shown" role="status"></div>
+        </div>
+        <div id="issues" hidden></div>
+      </section>
+      <aside class="panel" id="detail" aria-label="Artefact details" hidden></aside>
+    </div>
+  </main>
+</body>
+</html>
