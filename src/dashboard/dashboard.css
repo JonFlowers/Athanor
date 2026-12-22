@@ -148,3 +148,26 @@ h2 { text-wrap:balance; font-size:21px; line-height:1.3; letter-spacing:-.45px; 
   .metric strong { max-width:62% }
   .art { top:66%; width:31% }
 }
+
+nav:has(#agents) { flex-wrap:wrap; row-gap:0 }
+.agent-controls,.agent-row { display:flex; gap:16px; align-items:center; padding:18px 24px; font-size:14px }
+.agent-controls { background:var(--wash); flex-wrap:wrap; color:var(--muted) }
+.agent-controls p { flex:1 1 230px }
+.agent-controls label { display:flex; align-items:center; gap:6px; width:auto }
+.agent-controls input { appearance:auto; width:16px; height:16px; accent-color:var(--accent); padding:0 }
+.agent-controls button,.agent-row button { color:var(--accent); text-align:left }
+.agent-row { display:grid; grid-template-columns:1.3fr 1fr 1fr; border-top:1px solid var(--line); overflow-wrap:anywhere }
+.agent-row div { display:grid; justify-items:start; gap:6px }
+.agent-row small,.agent-links p { color:var(--muted); font-size:13px }
+.agent-row input { padding:4px 8px; height:30px; font:12px monospace; background:var(--wash) }
+.status[data-activity=waiting] { color:#81460b; background:#fff1d4 }
+.status[data-activity=working] { color:#06675b; background:#dcfaf1 }
+.status[data-activity=error] { color:#933847; background:#fff0f1 }
+.status[data-activity]:before { background:currentColor }
+#agent-view .issue { margin:0 20px; color:#933847 }
+@container (max-width:680px) {
+  nav:has(#agents) { gap:0 14px }
+  nav:has(#agents) button { height:46px }
+  .agent-row { grid-template-columns:1fr; gap:10px }
+  .agent-row,.agent-controls { padding:16px }
+}

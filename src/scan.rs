@@ -14,6 +14,7 @@ use std::{
 pub enum Mode {
     Scan,
     Model,
+    Project,
 }
 
 #[derive(Serialize)]
@@ -26,6 +27,8 @@ struct Artefact {
     path: String,
     #[serde(skip)]
     links: Vec<model::Link>,
+    #[serde(skip)]
+    agents: Option<yaml_rust2::Yaml>,
 }
 
 #[derive(Serialize)]
@@ -87,7 +90,7 @@ fn print_inventory(root: &Path, mode: Mode) -> io::Result<ExitCode> {
             serde_json::to_writer(&mut stdout, &output)?;
             output.diagnostics.is_empty()
         }
-        Mode::Model => {
+        Mode::Model | Mode::Project => {
             let model = model::resolve(&output);
             serde_json::to_writer(&mut stdout, &model)?;
             model.is_complete()
@@ -116,4 +119,20 @@ pub(crate) fn check_root(root: &Path) -> io::Result<()> {
 pub(crate) fn model_bytes(root: &Path) -> io::Result<Vec<u8>> {
     let output = inventory(root, Mode::Model)?;
     Ok(serde_json::to_vec(&model::resolve(&output))?)
+}
+
+pub(crate) fn project(root: &Path) -> io::Result<(serde_json::Value, crate::agents::Declarations)> {
+    let output = inventory(root, Mode::Project)?;
+    let mut declarations = crate::agents::Declarations::default();
+    for item in &output.artefacts {
+        if let Some(value) = &item.agents {
+            declarations.add(&item.id, value);
+        }
+    }
+    Ok((serde_json::to_value(model::resolve(&output))?, declarations))
+}
+
+#[cfg(unix)]
+pub(crate) fn gitlinks(root: &Path) -> io::Result<Vec<std::path::PathBuf>> {
+    files::gitlinks(root)
 }

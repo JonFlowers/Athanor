@@ -17,9 +17,34 @@ Open the printed URL on the same computer. The default is `http://127.0.0.1:4173
 - **Needs attention** includes excluded documents and link problems. Valid artefacts remain accessible when the inventory is partial.
 - **Refresh** reads local edits. A failed refresh leaves the previous snapshot visible with its original timestamp and a stale warning.
 
-Use a trusted checkout on a trusted computer. The server listens only on IPv4 loopback and checks the Host and Origin headers. It has no login. Other processes on that computer can request the model. Forwarded Codespaces hosts and remote access are unsupported. The page reads the same metadata as `athanor model`. It does not display document bodies or query Codex or GitHub.
+Use a trusted checkout on a trusted computer. The server listens only on IPv4 loopback and checks the Host and Origin headers. It has no login. Other processes on that computer can request the model. Forwarded Codespaces hosts and remote access are unsupported. By default the page reads the same metadata as `athanor model`. It does not display document bodies or query Codex or GitHub.
 
 See [SPEC-006](specs/SPEC-006.md) and the [Rust walkthrough](learning/SPEC-006/guide.md). Run `bash scripts/check.sh` for project checks. With port 4173 free, `cargo test --locked --test serve -- --include-ignored` also exercises the fixed port. For browser checks, run `cargo build --locked` followed by `python3 tests/dashboard.py` with Python Playwright and Chromium installed. The test uses disposable repositories and a headless browser at 1280 and 375 CSS pixels.
+
+## Show agent assignments
+
+Run `cargo run --locked --quiet -- serve . --agents` on Windows, macOS or Linux. Add this optional field under `athanor` in an existing Markdown header. Replace the sample ID with the exact thread ID. Treat IDs in committed documents as visible to everyone with repository access.
+
+```yaml
+  agents:
+    - provider: codex
+      thread_id: "01950000-0000-7000-8000-000000000001"
+      role: review
+```
+
+Open **Agents** or select an artefact. Declared roles remain visible without Codex. **Unverified** means the assignment has no matching observation. **Unavailable** means there is no current activity reading. Neither changes task status.
+
+On macOS or Linux, use the following command instead to observe a running Codex app server. Replace the example with the actual canonical path to its WebSocket Unix socket. The socket and its private directory (mode 0700) must belong to you. Athanor rejects symlinks, including aliases created by the CLI. Only use a trusted endpoint. Local processes can read observed thread IDs, nicknames, model and update times from this unauthenticated dashboard.
+
+```sh
+cargo run --locked --quiet -- serve . --codex-socket /absolute/path/to/agents.sock
+```
+
+The dashboard checks the selected server every 15 seconds while visible. Select a thread ID to copy it. Only loaded threads in this working tree appear. **Waiting only** shows requests for approval or input. Resolve them in Codex. Partial and stale results suppress totals. Refresh rereads documents and Retry checks activity for the displayed snapshot.
+
+The Linux CLI smoke test observed an idle thread. **Mac Desktop connectivity remains unverified.** A separate server may show zero threads while Desktop is busy. Windows live monitoring is deferred. See [SPEC-007](specs/SPEC-007.md), the [Windows investigation](improvement/experiments/milestone-4a.md) and the [Rust guide](learning/SPEC-007/guide.md).
+
+After `cargo build --locked`, run `python3 -B tests/agents.py` on Unix with Python Playwright, Chromium and websockets 16. The optional `python3 -B tests/codex_smoke.py` needs the Codex CLI. It starts an isolated temporary server and creates one ephemeral thread without a model turn.
 
 ## Scan a checkout
 
