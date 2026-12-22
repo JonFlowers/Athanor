@@ -57,8 +57,11 @@ impl Drop for Server {
 }
 impl Server {
     fn start(path: &Path, assigned: bool) -> Self {
+        Self::with_options(path, assigned, &[])
+    }
+    fn with_options(path: &Path, assigned: bool, options: &[&str]) -> Self {
         let mut cmd = Command::new(CLI);
-        cmd.arg("serve").arg(path);
+        cmd.arg("serve").arg(path).args(options);
         if assigned {
             cmd.args(["--port", "0"]);
         }
@@ -170,6 +173,11 @@ fn a2_arguments() {
         (vec!["missing"], 1),
         (vec!["--bad"], 2),
         (vec![".", "extra"], 2),
+        (vec![".", "--agents", "--agents"], 2),
+        (vec![".", "--codex-socket"], 2),
+        (vec![".", "--codex-socket", "relative"], 2),
+        (vec![".", "--codex-socket", "ws://localhost"], 2),
+        (vec![".", "--agents", "--codex-socket", "/a"], 2),
         (vec![".", "--port"], 2),
         (vec![".", "--port", "65536"], 2),
         (vec![".", "--port", "+1"], 2),
@@ -260,4 +268,72 @@ fn a10_restricted_routes() {
         &format!("{MODEL}Origin: http://{}\r\n", s.host),
         200,
     );
+}
+
+#[test]
+fn assignments_and_snapshot_isolation() {
+    let repo = Checkout::new();
+    let plain = Server::start(&repo.0, true);
+    let s = Server::with_options(&repo.0, true, &["--agents"]);
+    for path in ["/api/project", "/api/agents"] {
+        plain.get(path, 404);
+        s.request("GET", path, &s.host, "", 403);
+        s.request(
+            "GET",
+            path,
+            &s.host,
+            &format!("{MODEL}Origin: https://example.org\r\n"),
+            403,
+        );
+        s.request("POST", path, &s.host, MODEL, 405);
+    }
+    let file = repo.0.join("task.md");
+    fs::write(
+        &file,
+        r#"---
+athanor:
+  version: 1
+  id: T
+  type: task
+  title: Test
+  agents:
+    - INVALID
+    - {provider: other}
+    - {provider: codex, thread_id: ' PRIVATE ', role: ' Review '}
+    - {provider: codex, thread_id: PRIVATE, role: duplicate}
+    - {provider: codex, thread_id: other, role: 2}
+---
+"#,
+    )
+    .unwrap();
+    let project = || {
+        let (head, body) = s.get("/api/project", 200);
+        assert!(head.contains("no-store"));
+        assert!(!body.contains("PRIVATE") && !body.contains("INVALID"));
+        serde_json::from_str::<serde_json::Value>(&body).unwrap()
+    };
+    let first = project();
+    assert_eq!(
+        first["model"],
+        serde_json::from_str::<serde_json::Value>(&s.get("/api/model", 200).1).unwrap()
+    );
+    assert_eq!(
+        first["assignments"],
+        serde_json::json!([{"source":"T","role":"Review","provider":"codex"}])
+    );
+    assert_eq!(first["polling_enabled"], false);
+    assert_eq!(first["assignment_diagnostics"][0]["index"], 0);
+    assert_eq!(first["assignment_diagnostics"][1]["index"], 4);
+    let header = format!(
+        "{MODEL}X-Athanor-Snapshot: {}\r\n",
+        first["snapshot"].as_str().unwrap()
+    );
+    fs::remove_file(file).unwrap();
+    assert_eq!(project()["assignments"], serde_json::json!([]));
+    let (_, body) = s.request("GET", "/api/agents", &s.host, &header, 200);
+    assert!(body.contains("Review") && body.contains("unavailable") && !body.contains("PRIVATE"));
+    for _ in 0..15 {
+        project();
+    }
+    s.request("GET", "/api/agents", &s.host, &header, 409);
 }

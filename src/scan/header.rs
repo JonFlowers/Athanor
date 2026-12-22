@@ -181,9 +181,14 @@ pub(super) fn parse(header: &Header, path: &str, mode: Mode) -> Result<Artefact,
             Some(field("status")?)
         },
         path: path.to_owned(),
+        agents: if matches!(mode, Mode::Project) {
+            fields.get(&Yaml::String("agents".into())).cloned()
+        } else {
+            None
+        },
         links: match mode {
             Mode::Scan => Vec::new(),
-            Mode::Model => model::links(fields),
+            Mode::Model | Mode::Project => model::links(fields),
         },
     })
 }

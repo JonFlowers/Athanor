@@ -1,42 +1,64 @@
-use crate::scan;
+use crate::{agents::Service, scan};
 use std::{
     ffi::OsString,
     io::{self, Read, Write},
     net::{Ipv4Addr, TcpListener, TcpStream},
-    path::Path,
+    path::{Path, PathBuf},
     process::ExitCode,
-    sync::{Mutex, mpsc},
+    sync::{Arc, Mutex, mpsc},
     thread,
     time::{Duration, Instant},
 };
 
-fn options(args: &[OsString]) -> Option<(&Path, u16)> {
-    let (root, port) = match args {
-        [root] => (root, 4173),
-        [root, flag, value] if flag == "--port" => {
-            let digits = value.to_str()?;
-            if !digits.bytes().all(|b| b.is_ascii_digit()) {
-                return None;
+enum Agents {
+    Disabled,
+    Declared,
+    Socket(PathBuf),
+}
+fn options(args: &[OsString]) -> Option<(&Path, u16, Agents)> {
+    let (root, mut rest) = args.split_first()?;
+    let mut port = None;
+    let mut mode = Agents::Disabled;
+    while let Some((flag, tail)) = rest.split_first() {
+        rest = tail;
+        match flag.to_str()? {
+            "--port" if port.is_none() => {
+                let (value, tail) = rest.split_first()?;
+                let digits = value.to_str()?;
+                if !digits.bytes().all(|b| b.is_ascii_digit()) {
+                    return None;
+                }
+                port = Some(digits.parse().ok()?);
+                rest = tail;
             }
-            (root, digits.parse().ok()?)
+            "--agents" if matches!(mode, Agents::Disabled) => mode = Agents::Declared,
+            "--codex-socket" if matches!(mode, Agents::Disabled) => {
+                let (value, tail) = rest.split_first()?;
+                let path = PathBuf::from(value);
+                if !path.is_absolute() {
+                    return None;
+                }
+                mode = Agents::Socket(path);
+                rest = tail;
+            }
+            _ => return None,
         }
-        _ => return None,
-    };
+    }
     if root.is_empty() || root.as_encoded_bytes().starts_with(b"-") {
         return None;
     }
-    Some((Path::new(root), port))
+    Some((Path::new(root), port.unwrap_or(4173), mode))
 }
 
 pub fn run(args: &[OsString]) -> ExitCode {
-    let Some((root, port)) = options(args) else {
+    let Some((root, port, mode)) = options(args) else {
         let _ = writeln!(
             io::stderr(),
-            "Usage: athanor serve <root> [--port <number>]"
+            "Usage: athanor serve <root> [--port <number>] [--agents | --codex-socket <absolute-path>]"
         );
         return ExitCode::from(2);
     };
-    match serve(root, port) {
+    match serve(root, port, mode) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             let _ = writeln!(io::stderr(), "Cannot serve {}: {e}", root.display());
@@ -45,9 +67,14 @@ pub fn run(args: &[OsString]) -> ExitCode {
     }
 }
 
-fn serve(root: &Path, port: u16) -> io::Result<()> {
+fn serve(root: &Path, port: u16, mode: Agents) -> io::Result<()> {
     let root = root.canonicalize()?;
     scan::check_root(&root)?;
+    let agents = match mode {
+        Agents::Disabled => None,
+        Agents::Declared => Some(Arc::new(Service::new(&root, None))),
+        Agents::Socket(path) => Some(Arc::new(Service::new(&root, Some(path)))),
+    };
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
     let authority = listener.local_addr()?.to_string();
     // Bound concurrent connections, including speculative browser connections.
@@ -62,7 +89,7 @@ fn serve(root: &Path, port: u16) -> io::Result<()> {
                     let connection = incoming.lock().unwrap_or_else(|e| e.into_inner()).recv();
                     let Ok(mut stream) = connection else { break };
                     // A disconnected client must not stop the other workers.
-                    let _ = handle(&mut stream, &authority, &root);
+                    let _ = handle(&mut stream, &authority, &root, agents.as_ref());
                 }
             })?;
         }
@@ -85,7 +112,12 @@ fn serve(root: &Path, port: u16) -> io::Result<()> {
 }
 
 const TIMEOUT: Duration = Duration::from_secs(5);
-fn handle(stream: &mut TcpStream, authority: &str, root: &Path) -> io::Result<()> {
+fn handle(
+    stream: &mut TcpStream,
+    authority: &str,
+    root: &Path,
+    agents: Option<&Arc<Service>>,
+) -> io::Result<()> {
     stream.set_write_timeout(Some(TIMEOUT))?;
     let start = Instant::now();
     let mut buf = [0; 16384];
@@ -108,7 +140,9 @@ fn handle(stream: &mut TcpStream, authority: &str, root: &Path) -> io::Result<()
         let mut req = httparse::Request::new(&mut headers);
         match req.parse(&buf[..len]) {
             Ok(httparse::Status::Partial) => continue,
-            Ok(httparse::Status::Complete(_)) => return route(stream, authority, root, &req),
+            Ok(httparse::Status::Complete(_)) => {
+                return route(stream, authority, root, agents, &req);
+            }
             Err(_) => return error(stream, "400 Bad Request"),
         }
     }
@@ -118,6 +152,7 @@ fn route(
     stream: &mut TcpStream,
     authority: &str,
     root: &Path,
+    agents: Option<&Arc<Service>>,
     req: &httparse::Request<'_, '_>,
 ) -> io::Result<()> {
     let matches_header = |name: &str, expected: &str, required: bool| {
@@ -145,6 +180,14 @@ fn route(
         return error(stream, "405 Method Not Allowed");
     }
     match req.path {
+        Some("/") if agents.is_some() => respond(
+            stream,
+            "200 OK",
+            "text/html; charset=utf-8",
+            include_str!("dashboard/index.html")
+                .replace("<body>", "<body data-agents>")
+                .as_bytes(),
+        ),
         Some("/") => respond(
             stream,
             "200 OK",
@@ -163,11 +206,46 @@ fn route(
             "text/javascript; charset=utf-8",
             include_bytes!("dashboard/dashboard.js"),
         ),
-        Some("/api/model") => {
+        Some("/api/agents") if agents.is_some() => {
             if !matches_header("X-Athanor-Request", "model", true) {
                 return error(stream, "403 Forbidden");
             }
-            match scan::model_bytes(root) {
+            let Some(key) = req
+                .headers
+                .iter()
+                .find(|h| h.name.eq_ignore_ascii_case("X-Athanor-Snapshot"))
+                .and_then(|h| std::str::from_utf8(h.value).ok())
+                .filter(|k| matches_header("X-Athanor-Snapshot", k, true))
+            else {
+                return error(stream, "409 Conflict");
+            };
+            // Keep the HTTP workers available for Browse even during a slow poll.
+            let service = agents.unwrap();
+            if Arc::strong_count(service) > 16 {
+                return error(stream, "503 Service Unavailable");
+            }
+            let service = Arc::clone(service);
+            let mut socket = stream.try_clone()?;
+            let key = key.to_owned();
+            thread::Builder::new().spawn(move || {
+                let _ = match service.agents(&key) {
+                    Some(body) => respond(&mut socket, "200 OK", "application/json", &body),
+                    None => error(&mut socket, "409 Conflict"),
+                };
+            })?;
+            Ok(())
+        }
+        Some("/api/model") | Some("/api/project")
+            if req.path == Some("/api/model") || agents.is_some() =>
+        {
+            if !matches_header("X-Athanor-Request", "model", true) {
+                return error(stream, "403 Forbidden");
+            }
+            let result = match (req.path, agents) {
+                (Some("/api/project"), Some(service)) => service.project(root),
+                _ => scan::model_bytes(root),
+            };
+            match result {
                 Ok(body) => respond(stream, "200 OK", "application/json", &body),
                 Err(e) => {
                     let _ = writeln!(io::stderr(), "Model refresh failed: {e}");

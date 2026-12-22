@@ -37,7 +37,7 @@ fn git(root: &Path, args: &[&str]) -> io::Result<Vec<u8>> {
     Ok(out.stdout)
 }
 
-pub(super) fn candidates(root: &Path) -> io::Result<BTreeSet<String>> {
+pub(super) fn check_worktree(root: &Path) -> io::Result<()> {
     if git(
         root,
         &["rev-parse", "--is-inside-work-tree", "--show-prefix"],
@@ -45,6 +45,29 @@ pub(super) fn candidates(root: &Path) -> io::Result<BTreeSet<String>> {
     {
         return Err(io::Error::other("expected the root of a Git working tree"));
     }
+    Ok(())
+}
+
+#[cfg(unix)]
+pub(super) fn gitlinks(root: &Path) -> io::Result<Vec<std::path::PathBuf>> {
+    check_worktree(root)?;
+    let listing = git(root, &["ls-files", "--stage", "-z"])?;
+    let mut modules = Vec::new();
+    for entry in listing
+        .split(|b| *b == 0)
+        .filter(|r| r.starts_with(b"160000 "))
+    {
+        let (_, path) = std::str::from_utf8(entry)
+            .ok()
+            .and_then(|s| s.split_once('\t'))
+            .ok_or(io::ErrorKind::InvalidData)?;
+        modules.push(root.join(path));
+    }
+    Ok(modules)
+}
+
+pub(super) fn candidates(root: &Path) -> io::Result<BTreeSet<String>> {
+    check_worktree(root)?;
     // -t distinguishes untracked paths (including tabs) from staged entries.
     let listing = git(
         root,
