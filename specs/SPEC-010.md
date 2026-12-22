@@ -5,6 +5,8 @@ athanor:
   type: specification
   title: Observe several Git checkouts together
   depends_on: [SPEC-009]
+  github:
+    pull_request: 14
 ---
 
 # Milestone 7 · Portfolio dashboard

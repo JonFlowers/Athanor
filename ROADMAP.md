@@ -11,7 +11,7 @@ Athanor observes engineering work from local Git checkouts. Each milestone build
 | 4 · Codex | Show assignments and poll an explicitly selected local server | [SPEC-007](specs/SPEC-007.md) · [#11](https://github.com/JonFlowers/Athanor/pull/11) · [Transport evidence](improvement/experiments/milestone-4a.md) |
 | 5 · GitHub | Compare declared work with PRs, branches, review events and checks | [SPEC-008](specs/SPEC-008.md) · [#12](https://github.com/JonFlowers/Athanor/pull/12) |
 | 6 · Activity | Measure observed transitions and delays in this browser | [SPEC-009](specs/SPEC-009.md) · [#13](https://github.com/JonFlowers/Athanor/pull/13) |
-| 7 · Portfolio | Compare multiple working trees and open isolated project dashboards | [SPEC-010](specs/SPEC-010.md) |
+| 7 · Portfolio | Compare multiple working trees and open isolated project dashboards | [SPEC-010](specs/SPEC-010.md) · [#14](https://github.com/JonFlowers/Athanor/pull/14) |
 
 ## Verification boundaries
 
