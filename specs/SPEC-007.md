@@ -6,6 +6,8 @@ athanor:
   title: Show local Codex activity against work
   status: approved
   depends_on: [SPEC-006]
+  github:
+    pull_request: 11
 ---
 
 # SPEC-007 · Show local Codex activity against work

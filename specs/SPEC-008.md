@@ -6,12 +6,12 @@ athanor:
   title: See GitHub delivery evidence
   depends_on: [SPEC-007]
   github:
-    pull_request: 11
+    pull_request: 12
 ---
 
 # Milestone 5 · GitHub delivery evidence
 
-Revision 1 approved under Jonathan’s delegated authority after independent agent review. As a project owner I want to compare a declared status with evidence from GitHub without changing the repository. The example above links to the preceding integration PR for demonstration only. Replace it with this feature's own PR when published.
+Revision 1 approved under Jonathan’s delegated authority after independent agent review. As a project owner I want to compare a declared status with evidence from GitHub without changing the repository. The example above links to the implementation PR.
 
 - Accept optional version 1 `athanor.github.pull_request` as a positive integer on any unique artefact. A malformed mapping or number gives a separate diagnostic. Ignore unrelated keys such as issue. Deduplicate network reads by number. Preserve scan, model, original counts, agent associations and default serve behaviour.
 - Only `serve ROOT --github OWNER/REPO` enables reads. Combine with port and agent options. Reject repeated flags and unsafe repository names with exit 2. Use the operator's authenticated GitHub CLI on github.com. Neither documents nor browser select accounts, hosts, executables, endpoints or arbitrary lookups. Use fixed read-only arguments, no shell, no credential storage, no interactive prompts. Trust the local installation and selected checkout. Bound time, output and requests. Surface incomplete coverage explicitly.
