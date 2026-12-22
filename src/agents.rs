@@ -117,6 +117,7 @@ type Reading = Result<Observation, Failure>;
 type Poll = OnceLock<(Reading, u128)>;
 
 pub struct Service {
+    pub history: Option<String>,
     pub assignments: bool,
     pub repo: Option<String>,
     worker: mpsc::SyncSender<mpsc::Sender<Reading>>,
@@ -147,6 +148,7 @@ impl Service {
                 }
             });
         Self {
+            history: None,
             assignments: true,
             repo: None,
             worker,
@@ -156,8 +158,19 @@ impl Service {
         }
     }
 
+    fn check_history(&self, root: &Path) -> io::Result<()> {
+        if let Some(key) = &self.history
+            && *key != crate::checkout::identity(root)?
+        {
+            return Err(io::Error::other("checkout changed"));
+        }
+        Ok(())
+    }
+
     pub fn project(&self, root: &Path) -> io::Result<Vec<u8>> {
+        self.check_history(root)?;
         let (model, declared) = crate::scan::project(root)?;
+        self.check_history(root)?;
         let key =
             std::hash::BuildHasher::hash_one(&std::hash::RandomState::new(), now()).to_string();
         let mut body = if self.assignments {
@@ -165,6 +178,7 @@ impl Service {
         } else {
             json!({"snapshot":key})
         };
+        body["history"] = json!(self.history);
         body["github"] = json!(self.repo);
         body["model"] = model;
         body["polling_enabled"] = json!(self.enabled);

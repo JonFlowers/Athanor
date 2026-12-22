@@ -19,9 +19,11 @@ struct Options {
     port: u16,
     mode: Agents,
     repo: Option<String>,
+    history: bool,
 }
 fn options(args: &[OsString]) -> Option<(&Path, Options)> {
     let mut repo = None;
+    let mut history = false;
     let (root, mut rest) = args.split_first()?;
     let mut port = None;
     let mut mode = Agents::Disabled;
@@ -37,6 +39,7 @@ fn options(args: &[OsString]) -> Option<(&Path, Options)> {
                 port = Some(digits.parse().ok()?);
                 rest = tail;
             }
+            "--history" if !history => history = true,
             "--github" if repo.is_none() => {
                 let (value, tail) = rest.split_first()?;
                 let value = value.to_str()?;
@@ -67,6 +70,7 @@ fn options(args: &[OsString]) -> Option<(&Path, Options)> {
         Options {
             port: port.unwrap_or(4173),
             mode,
+            history,
             repo,
         },
     ))
@@ -76,7 +80,7 @@ pub fn run(args: &[OsString]) -> ExitCode {
     let Some((root, options)) = options(args) else {
         let _ = writeln!(
             io::stderr(),
-            "Usage: athanor serve <root> [--port <number>] [--github OWNER/REPO] [--agents | --codex-socket <absolute-path>]"
+            "Usage: athanor serve <root> [--port <number>] [--history] [--github OWNER/REPO] [--agents | --codex-socket <absolute-path>]"
         );
         return ExitCode::from(2);
     };
@@ -89,10 +93,18 @@ pub fn run(args: &[OsString]) -> ExitCode {
     }
 }
 
-fn serve(root: &Path, Options { port, mode, repo }: Options) -> io::Result<()> {
+fn serve(
+    root: &Path,
+    Options {
+        port,
+        mode,
+        repo,
+        history,
+    }: Options,
+) -> io::Result<()> {
     let root = root.canonicalize()?;
     scan::check_root(&root)?;
-    let agents = if matches!(mode, Agents::Disabled) && repo.is_none() {
+    let agents = if matches!(mode, Agents::Disabled) && repo.is_none() && !history {
         None
     } else {
         let assignments = !matches!(mode, Agents::Disabled);
@@ -105,6 +117,9 @@ fn serve(root: &Path, Options { port, mode, repo }: Options) -> io::Result<()> {
         );
         service.assignments = assignments;
         service.repo = repo;
+        if history {
+            service.history = Some(crate::checkout::identity(&root)?);
+        }
         Some(Arc::new(service))
     };
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
@@ -244,6 +259,8 @@ fn route(
             "200 OK",
             "text/javascript; charset=utf-8",
             concat!(
+                include_str!("dashboard/activity.js"),
+                "\n",
                 include_str!("dashboard/delivery.js"),
                 "\n",
                 include_str!("dashboard/dashboard.js")
