@@ -29,6 +29,8 @@ struct Artefact {
     links: Vec<model::Link>,
     #[serde(skip)]
     agents: Option<yaml_rust2::Yaml>,
+    #[serde(skip)]
+    github: Option<yaml_rust2::Yaml>,
 }
 
 #[derive(Serialize)]
@@ -125,6 +127,9 @@ pub(crate) fn project(root: &Path) -> io::Result<(serde_json::Value, crate::agen
     let output = inventory(root, Mode::Project)?;
     let mut declarations = crate::agents::Declarations::default();
     for item in &output.artefacts {
+        if let Some(field) = &item.github {
+            declarations.github.add(&item.id, field);
+        }
         if let Some(value) = &item.agents {
             declarations.add(&item.id, value);
         }

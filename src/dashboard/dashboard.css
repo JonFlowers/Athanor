@@ -149,7 +149,7 @@ h2 { text-wrap:balance; font-size:21px; line-height:1.3; letter-spacing:-.45px; 
   .art { top:66%; width:31% }
 }
 
-nav:has(#agents) { flex-wrap:wrap; row-gap:0 }
+body[data-project] nav { flex-wrap:wrap; row-gap:0 }
 .agent-controls,.agent-row { display:flex; gap:16px; align-items:center; padding:18px 24px; font-size:14px }
 .agent-controls { background:var(--wash); flex-wrap:wrap; color:var(--muted) }
 .agent-controls p { flex:1 1 230px }
@@ -166,8 +166,16 @@ nav:has(#agents) { flex-wrap:wrap; row-gap:0 }
 .status[data-activity]:before { background:currentColor }
 #agent-view .issue { margin:0 20px; color:#933847 }
 @container (max-width:680px) {
-  nav:has(#agents) { gap:0 14px }
-  nav:has(#agents) button { height:46px }
+  body[data-project] nav { gap:0 14px }
+  body[data-project] nav button { height:46px }
   .agent-row { grid-template-columns:1fr; gap:10px }
   .agent-row,.agent-controls { padding:16px }
 }
+
+.extra-view { padding:22px; overflow-wrap:anywhere }
+.extra-view p,.delivery-detail { font-size:14px; color:var(--muted) }
+.evidence { padding:16px 0; border-top:1px solid var(--line); display:grid; gap:7px; margin-top:14px }
+.evidence a,.task-link { color:var(--accent); font-weight:600; text-underline-offset:3px }
+.evidence code { color:var(--ink); font-size:13px }
+.task-link:hover { text-decoration:underline }
+@container(max-width:680px) { .extra-view { padding:16px } }

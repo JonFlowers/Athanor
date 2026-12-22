@@ -15,8 +15,38 @@ const groups = [
   ["relates_to", "Cites", "Cited by"],
 ];
 
+const projectEnabled = document.body.hasAttribute("data-project");
 const agentsEnabled = document.body.hasAttribute("data-agents");
 let showingAgents = false;
+let extra = null;
+const views = new Map();
+
+function view(id, title) {
+  if (!views.has(id)) {
+    const button = element("button", title);
+    button.id = id;
+    const panel = element("section", undefined, "extra-view");
+    panel.id = id + "-view";
+    panel.hidden = true;
+    document.querySelector("nav").append(button);
+    byId("inventory").append(panel);
+    button.onclick = () => {
+      closeDetail(false);
+      showingAgents = attention = false;
+      extra = id;
+      showView();
+    };
+    views.set(id, {button, panel});
+  }
+  return views.get(id).panel;
+}
+
+function taskLink(id) {
+  const button = element("button", id, "task-link");
+  button.dataset.key = JSON.stringify([extra, id]);
+  button.onclick = () => openEntry(id, button);
+  return button;
+}
 let data;
 let entries;
 let selected = null;
@@ -85,7 +115,7 @@ function closeDetail(restore = true) {
   if (restore) {
     const equivalent = Array.from(byId("inventory").querySelectorAll("button"))
       .find(b => b.dataset.key === opener?.dataset.key && b.dataset.key);
-    (equivalent || byId(showingAgents ? "agents" : attention ? "attention" : "browse")).focus();
+    (equivalent || byId(extra || (showingAgents ? "agents" : attention ? "attention" : "browse"))).focus();
   }
   opener = null;
 }
@@ -181,6 +211,10 @@ function renderDetail() {
     detail.append(element("h3", "Agents"), element("div", undefined, "agent-links"));
     renderAgentDetail();
   }
+  if (project?.github) {
+      detail.append(element("h3", "Delivery"), element("div", undefined, "delivery-detail"));
+      renderDeliveryDetail();
+  }
   const problems = data.relationship_diagnostics;
   const cyclic = new Set(problems.filter(p => p.code.endsWith("_cycle"))
     .map(p => JSON.stringify([p.source,p.kind,p.target])));
@@ -212,9 +246,13 @@ function renderDetail() {
 }
 
 function showView() {
-  byId("browse").setAttribute("aria-pressed", String(!attention && !showingAgents));
+  for (const [id, {button,panel}] of views) {
+    button.setAttribute("aria-pressed", String(extra === id));
+    panel.hidden = extra !== id;
+  }
+  byId("browse").setAttribute("aria-pressed", String(!attention && !showingAgents && !extra));
   byId("attention").setAttribute("aria-pressed", String(attention));
-  byId("catalogue").hidden = attention || showingAgents;
+  byId("catalogue").hidden = attention || showingAgents || Boolean(extra);
   if (agentsEnabled) {
     byId("agents").setAttribute("aria-pressed", String(showingAgents));
     byId("agent-view").hidden = !showingAgents;
@@ -224,6 +262,7 @@ function showView() {
 
 function switchView(showIssues) {
   closeDetail(false);
+  extra = null;
   showingAgents = false;
   attention = showIssues;
   showView();
@@ -239,7 +278,7 @@ function renderSnapshot(next) {
   byId("badge").textContent = total;
   byId("badge").classList.toggle("flag", total > 0);
   byId("partial").hidden = !total;
-  if (!showingAgents && !entries.size && total) attention = true;
+  if (!extra && !showingAgents && !entries.size && total) attention = true;
   if (first && !total) attention = false;
   choices(type, data.artefacts.map(a => a.type), "All types", displayType);
   choices(statusFilter, data.artefacts.map(a => a.status), "All statuses", displayStatus);
@@ -265,18 +304,21 @@ async function load() {
   refresh.disabled = true;
   refresh.setAttribute("aria-busy","true");
   try {
-    const response = await fetch(agentsEnabled ? "/api/project" : "/api/model", {
+    const response = await fetch(projectEnabled ? "/api/project" : "/api/model", {
       headers: {"X-Athanor-Request":"model"}, cache:"no-store", mode:"same-origin"
     });
     if (!response.ok) throw new Error("Unavailable");
     const result = await response.json();
-    if (agentsEnabled) resetAgents(result);
-    renderSnapshot(agentsEnabled ? result.model : result);
+    if (projectEnabled) {
+      resetAgents(result);
+      loadDelivery(result);
+    }
+    renderSnapshot(projectEnabled ? result.model : result);
     if (agentsEnabled) { renderAgents(); pollAgents(); }
     byId("error").hidden = true;
     refresh.querySelector("span").textContent = "Refresh";
   } catch {
-    if (agentsEnabled && project) markProjectStale();
+    if (projectEnabled && project) markProjectStale();
     byId("notice").textContent = "";
     byId("error").textContent = data
       ? "Refresh failed. This snapshot is stale. Retry to check for changes."
@@ -343,6 +385,7 @@ function initAgents() {
 }
 
 function openAgents(id) {
+  extra = null;
   closeDetail(false);
   attention = false;
   showingAgents = true;
@@ -362,7 +405,8 @@ function resetAgents(next) {
 
 function markProjectStale() {
   staleProject = true;
-  renderAgents();
+  if (project.github) renderDelivery();
+  if (agentsEnabled) renderAgents();
 }
 
 function expire() {

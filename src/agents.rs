@@ -15,6 +15,7 @@ use yaml_rust2::Yaml;
 
 #[derive(Default)]
 pub struct Declarations {
+    pub github: crate::delivery::References,
     links: Vec<(String, Value)>,
     problems: Vec<Value>,
 }
@@ -105,7 +106,7 @@ impl AgentSource for Offline {
     }
 }
 
-fn now() -> u128 {
+pub(crate) fn now() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -116,6 +117,8 @@ type Reading = Result<Observation, Failure>;
 type Poll = OnceLock<(Reading, u128)>;
 
 pub struct Service {
+    pub assignments: bool,
+    pub repo: Option<String>,
     worker: mpsc::SyncSender<mpsc::Sender<Reading>>,
     enabled: bool,
     snapshots: Mutex<VecDeque<(String, Arc<Declarations>)>>,
@@ -144,6 +147,8 @@ impl Service {
                 }
             });
         Self {
+            assignments: true,
+            repo: None,
             worker,
             enabled,
             snapshots: Mutex::default(),
@@ -155,7 +160,12 @@ impl Service {
         let (model, declared) = crate::scan::project(root)?;
         let key =
             std::hash::BuildHasher::hash_one(&std::hash::RandomState::new(), now()).to_string();
-        let mut body = declared.view(&key, &[]);
+        let mut body = if self.assignments {
+            declared.view(&key, &[])
+        } else {
+            json!({"snapshot":key})
+        };
+        body["github"] = json!(self.repo);
         body["model"] = model;
         body["polling_enabled"] = json!(self.enabled);
         let mut list = self.snapshots.lock().unwrap_or_else(|e| e.into_inner());
@@ -177,15 +187,26 @@ impl Service {
             .map_err(|_| Failure::Unavailable)?
     }
 
+    fn snapshot(&self, key: &str) -> Option<Arc<Declarations>> {
+        Some(
+            self.snapshots
+                .lock()
+                .ok()?
+                .iter()
+                .find(|(id, _)| id == key)?
+                .1
+                .clone(),
+        )
+    }
+    pub fn delivery(&self, key: &str) -> Option<Vec<u8>> {
+        Some(
+            self.snapshot(key)?
+                .github
+                .evidence(self.repo.as_ref()?, key),
+        )
+    }
     pub fn agents(&self, key: &str) -> Option<Vec<u8>> {
-        let declarations = self
-            .snapshots
-            .lock()
-            .ok()?
-            .iter()
-            .find(|(id, _)| id == key)?
-            .1
-            .clone();
+        let declarations = self.snapshot(key)?;
         // Only overlapping calls own the same cell. Never reuse a previous
         // result on Retry, or hold a snapshot lock across socket I/O.
         let poll = {
