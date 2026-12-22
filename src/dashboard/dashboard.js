@@ -305,7 +305,7 @@ async function load() {
   refresh.setAttribute("aria-busy","true");
   try {
     const response = await fetch(projectEnabled ? "/api/project" : "/api/model", {
-      headers: {"X-Athanor-Request":"model"}, cache:"no-store", mode:"same-origin"
+      headers: {...projectHeaders(),"X-Athanor-Request":"model"}, cache:"no-store", mode:"same-origin"
     });
     if (!response.ok) throw new Error("Unavailable");
     const result = await response.json();
@@ -427,7 +427,7 @@ async function pollAgents() {
   try {
     const res = await fetch("/api/agents", {
       mode: "same-origin", cache: "no-store",
-      headers: {"X-Athanor-Request":"model", "X-Athanor-Snapshot":current.snapshot},
+      headers: {...projectHeaders(),"X-Athanor-Request":"model", "X-Athanor-Snapshot":current.snapshot},
       signal: AbortSignal.timeout(5500)
     });
     if (current !== project) return;
@@ -565,5 +565,10 @@ function renderAgents() {
   renderAgentDetail();
 }
 
-if (agentsEnabled) initAgents();
-load();
+if (portfolioEnabled && !projectKey) {
+  openPortfolio();
+} else {
+  if (agentsEnabled) initAgents();
+  if (portfolioEnabled) showProjectLabel();
+  load();
+}
