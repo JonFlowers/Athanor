@@ -174,6 +174,8 @@ fn a2_arguments() {
         (vec!["--bad"], 2),
         (vec![".", "extra"], 2),
         (vec![".", "--agents", "--agents"], 2),
+        (vec![".", "--github", "bad/repo/host"], 2),
+        (vec![".", "--github", "x/y", "--github", "a/b"], 2),
         (vec![".", "--codex-socket"], 2),
         (vec![".", "--codex-socket", "relative"], 2),
         (vec![".", "--codex-socket", "ws://localhost"], 2),

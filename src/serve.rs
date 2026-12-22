@@ -15,7 +15,13 @@ enum Agents {
     Declared,
     Socket(PathBuf),
 }
-fn options(args: &[OsString]) -> Option<(&Path, u16, Agents)> {
+struct Options {
+    port: u16,
+    mode: Agents,
+    repo: Option<String>,
+}
+fn options(args: &[OsString]) -> Option<(&Path, Options)> {
+    let mut repo = None;
     let (root, mut rest) = args.split_first()?;
     let mut port = None;
     let mut mode = Agents::Disabled;
@@ -29,6 +35,15 @@ fn options(args: &[OsString]) -> Option<(&Path, u16, Agents)> {
                     return None;
                 }
                 port = Some(digits.parse().ok()?);
+                rest = tail;
+            }
+            "--github" if repo.is_none() => {
+                let (value, tail) = rest.split_first()?;
+                let value = value.to_str()?;
+                if !crate::delivery::valid_repo(value) {
+                    return None;
+                }
+                repo = Some(value.to_owned());
                 rest = tail;
             }
             "--agents" if matches!(mode, Agents::Disabled) => mode = Agents::Declared,
@@ -47,18 +62,25 @@ fn options(args: &[OsString]) -> Option<(&Path, u16, Agents)> {
     if root.is_empty() || root.as_encoded_bytes().starts_with(b"-") {
         return None;
     }
-    Some((Path::new(root), port.unwrap_or(4173), mode))
+    Some((
+        Path::new(root),
+        Options {
+            port: port.unwrap_or(4173),
+            mode,
+            repo,
+        },
+    ))
 }
 
 pub fn run(args: &[OsString]) -> ExitCode {
-    let Some((root, port, mode)) = options(args) else {
+    let Some((root, options)) = options(args) else {
         let _ = writeln!(
             io::stderr(),
-            "Usage: athanor serve <root> [--port <number>] [--agents | --codex-socket <absolute-path>]"
+            "Usage: athanor serve <root> [--port <number>] [--github OWNER/REPO] [--agents | --codex-socket <absolute-path>]"
         );
         return ExitCode::from(2);
     };
-    match serve(root, port, mode) {
+    match serve(root, options) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             let _ = writeln!(io::stderr(), "Cannot serve {}: {e}", root.display());
@@ -67,13 +89,23 @@ pub fn run(args: &[OsString]) -> ExitCode {
     }
 }
 
-fn serve(root: &Path, port: u16, mode: Agents) -> io::Result<()> {
+fn serve(root: &Path, Options { port, mode, repo }: Options) -> io::Result<()> {
     let root = root.canonicalize()?;
     scan::check_root(&root)?;
-    let agents = match mode {
-        Agents::Disabled => None,
-        Agents::Declared => Some(Arc::new(Service::new(&root, None))),
-        Agents::Socket(path) => Some(Arc::new(Service::new(&root, Some(path)))),
+    let agents = if matches!(mode, Agents::Disabled) && repo.is_none() {
+        None
+    } else {
+        let assignments = !matches!(mode, Agents::Disabled);
+        let mut service = Service::new(
+            &root,
+            match mode {
+                Agents::Socket(p) => Some(p),
+                _ => None,
+            },
+        );
+        service.assignments = assignments;
+        service.repo = repo;
+        Some(Arc::new(service))
     };
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
     let authority = listener.local_addr()?.to_string();
@@ -185,7 +217,14 @@ fn route(
             "200 OK",
             "text/html; charset=utf-8",
             include_str!("dashboard/index.html")
-                .replace("<body>", "<body data-agents>")
+                .replace(
+                    "<body>",
+                    if agents.unwrap().assignments {
+                        "<body data-project data-agents>"
+                    } else {
+                        "<body data-project>"
+                    },
+                )
                 .as_bytes(),
         ),
         Some("/") => respond(
@@ -204,9 +243,20 @@ fn route(
             stream,
             "200 OK",
             "text/javascript; charset=utf-8",
-            include_bytes!("dashboard/dashboard.js"),
+            concat!(
+                include_str!("dashboard/delivery.js"),
+                "\n",
+                include_str!("dashboard/dashboard.js")
+            )
+            .as_bytes(),
         ),
-        Some("/api/agents") if agents.is_some() => {
+        Some("/api/agents" | "/api/delivery") if agents.is_some() => {
+            let delivery = req.path == Some("/api/delivery");
+            if (!delivery && !agents.unwrap().assignments)
+                || (delivery && agents.unwrap().repo.is_none())
+            {
+                return error(stream, "404 Not Found");
+            }
             if !matches_header("X-Athanor-Request", "model", true) {
                 return error(stream, "403 Forbidden");
             }
@@ -228,7 +278,12 @@ fn route(
             let mut socket = stream.try_clone()?;
             let key = key.to_owned();
             thread::Builder::new().spawn(move || {
-                let _ = match service.agents(&key) {
+                let result = if delivery {
+                    service.delivery(&key)
+                } else {
+                    service.agents(&key)
+                };
+                let _ = match result {
                     Some(body) => respond(&mut socket, "200 OK", "application/json", &body),
                     None => error(&mut socket, "409 Conflict"),
                 };

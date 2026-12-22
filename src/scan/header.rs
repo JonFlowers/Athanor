@@ -181,6 +181,11 @@ pub(super) fn parse(header: &Header, path: &str, mode: Mode) -> Result<Artefact,
             Some(field("status")?)
         },
         path: path.to_owned(),
+        github: if matches!(mode, Mode::Project) {
+            fields.get(&Yaml::String("github".into())).cloned()
+        } else {
+            None
+        },
         agents: if matches!(mode, Mode::Project) {
             fields.get(&Yaml::String("agents".into())).cloned()
         } else {

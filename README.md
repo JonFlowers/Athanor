@@ -46,6 +46,14 @@ The Linux CLI smoke test observed an idle thread. **Mac Desktop connectivity rem
 
 After `cargo build --locked`, run `python3 -B tests/agents.py` on Unix with Python Playwright, Chromium and websockets 16. The optional `python3 -B tests/codex_smoke.py` needs the Codex CLI. It starts an isolated temporary server and creates one ephemeral thread without a model turn.
 
+## Inspect GitHub delivery
+
+With an authenticated GitHub CLI on PATH, run `cargo run --locked -- serve . --github JonFlowers/Athanor`. Supply the repository that corresponds to the checkout. Add `github: {pull_request: 11}` under `athanor` to associate a document with a PR in that repository. No document can select a remote. Use trusted checkouts and a trusted PATH. The server shares results with local processes. Add `--agents` to enable the assignments view. Add `--codex-socket` for live agent polling.
+
+Open Delivery or select a linked artefact. Review counts describe events, including repeated reviews by the same person. Earlier events do not count towards the current head. Check counts include legacy commit statuses. Neither count establishes merge readiness. Refresh creates a new project snapshot and checks GitHub again. Each snapshot requests the lowest 12 distinct numbers and up to 30 review events and check contexts per PR. Partial results show the limits. A missing CLI, denied request, mixed revision or timeout leaves evidence unavailable.
+
+See [SPEC-008](specs/SPEC-008.md) and the [Rust lesson](learning/SPEC-008/guide.md). Run `python3 -B tests/delivery.py` after building, with the same dependencies as the agent tests. It uses a fake CLI.
+
 ## Scan a checkout
 
 With Git on PATH and [Rust installed](CLOUD.md), run this from the Git working tree root in Bash or PowerShell.

@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod agents;
+mod delivery;
 mod scan;
 mod serve;
 mod yaml;
