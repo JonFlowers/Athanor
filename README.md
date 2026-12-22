@@ -1,6 +1,6 @@
 # Athanor
 
-Athanor turns workflow artefacts in a local Git checkout into a read-only dashboard. It also validates individual YAML specifications. No command grants permission to execute work.
+Athanor turns workflow artefacts in a local Git checkout into a read-only dashboard. It also validates individual YAML specifications. No command grants permission to execute work. See the [dashboard roadmap](ROADMAP.md) for milestone contracts and verification boundaries.
 
 ## Open the project dashboard
 
@@ -61,6 +61,20 @@ Run `cargo run --locked -- serve . --history` and open Activity. The first compl
 This option saves up to 100 complete observations (timestamps, IDs, types and statuses) in local storage for the current checkout and browser origin. Use the same browser and port to resume. Other applications served on that origin can read the saved records. Use a trusted computer and choose **Clear history** before giving up the port. No collection occurs without the flag. A changed checkout identity or Rust hash implementation can start a new history. A failed read or document diagnostic skips the sample. Work between samples is unknown.
 
 See [SPEC-009](specs/SPEC-009.md) and the [Rust lesson](learning/SPEC-009/guide.md). Run `python3 -B tests/activity.py` using the dashboard test dependencies.
+
+## Observe multiple projects
+
+Run this from the primary checkout, replacing the example path with another local Git working tree. Quote a whole argument containing spaces. Repeat `--project` for up to 15 additional projects.
+
+```sh
+cargo run --locked -- serve . --project "Relay=../Relay" --agents --history
+```
+
+Portfolio opens with Main and one card per named project. Refresh checks all projects. Each card shows declared status counts, issues and the last successful check for that request. A failed card has its own Retry. Follow a name to browse a project or return via Portfolio. History samples are recorded only on opening or refreshing a project with history enabled. Identical artefact IDs in different working trees remain separate.
+
+All projects share one unauthenticated loopback server. Register only trusted checkouts. Nested project roots are rejected because a parent Git index could track files belonging to another project. The server checks root and Git marker identity before serving data. After replacing a checkout restart the server and reopen the portfolio. GitHub and live Codex options apply only to Main. Additional projects can show declared assignments with `--agents` or when Main has a socket configured.
+
+See [SPEC-010](specs/SPEC-010.md) and the [Rust lesson](learning/SPEC-010/guide.md). Run `python3 -B tests/portfolio.py` with the same dependencies as the agent browser tests.
 
 ## Scan a checkout
 

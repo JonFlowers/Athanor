@@ -20,10 +20,12 @@ struct Options {
     mode: Agents,
     repo: Option<String>,
     history: bool,
+    projects: Vec<(String, PathBuf)>,
 }
 fn options(args: &[OsString]) -> Option<(&Path, Options)> {
     let mut repo = None;
     let mut history = false;
+    let mut projects: Vec<(String, PathBuf)> = Vec::new();
     let (root, mut rest) = args.split_first()?;
     let mut port = None;
     let mut mode = Agents::Disabled;
@@ -37,6 +39,23 @@ fn options(args: &[OsString]) -> Option<(&Path, Options)> {
                     return None;
                 }
                 port = Some(digits.parse().ok()?);
+                rest = tail;
+            }
+            "--project" if projects.len() < 15 => {
+                let (value, tail) = rest.split_first()?;
+                let (name, path) = value.to_str()?.split_once('=')?;
+                let name = name.trim();
+                if name.is_empty()
+                    || path.is_empty()
+                    || name.len() > 80
+                    || name.contains(['/', '\\'])
+                    || name.chars().any(char::is_control)
+                    || name.eq_ignore_ascii_case("Main")
+                    || projects.iter().any(|(n, _)| n.eq_ignore_ascii_case(name))
+                {
+                    return None;
+                }
+                projects.push((name.to_owned(), path.into()));
                 rest = tail;
             }
             "--history" if !history => history = true,
@@ -71,6 +90,7 @@ fn options(args: &[OsString]) -> Option<(&Path, Options)> {
             port: port.unwrap_or(4173),
             mode,
             history,
+            projects,
             repo,
         },
     ))
@@ -80,7 +100,7 @@ pub fn run(args: &[OsString]) -> ExitCode {
     let Some((root, options)) = options(args) else {
         let _ = writeln!(
             io::stderr(),
-            "Usage: athanor serve <root> [--port <number>] [--history] [--github OWNER/REPO] [--agents | --codex-socket <absolute-path>]"
+            "Usage: athanor serve <root> [--port <number>] [--project NAME=PATH] [--history] [--github OWNER/REPO] [--agents | --codex-socket <absolute-path>]"
         );
         return ExitCode::from(2);
     };
@@ -93,35 +113,83 @@ pub fn run(args: &[OsString]) -> ExitCode {
     }
 }
 
-fn serve(
-    root: &Path,
-    Options {
-        port,
+struct Project {
+    name: String,
+    root: PathBuf,
+    key: String,
+    service: Option<Arc<Service>>,
+    pinned: bool,
+}
+
+impl Project {
+    fn unchanged(&self) -> bool {
+        !self.pinned || crate::checkout::identity(&self.root).is_ok_and(|key| key == self.key)
+    }
+}
+
+fn register(root: &Path, options: Options) -> io::Result<Vec<Arc<Project>>> {
+    let Options {
+        projects,
         mode,
-        repo,
         history,
-    }: Options,
-) -> io::Result<()> {
-    let root = root.canonicalize()?;
-    scan::check_root(&root)?;
-    let agents = if matches!(mode, Agents::Disabled) && repo.is_none() && !history {
-        None
-    } else {
-        let assignments = !matches!(mode, Agents::Disabled);
-        let mut service = Service::new(
-            &root,
-            match mode {
-                Agents::Socket(p) => Some(p),
-                _ => None,
-            },
-        );
-        service.assignments = assignments;
-        service.repo = repo;
-        if history {
-            service.history = Some(crate::checkout::identity(&root)?);
+        repo,
+        ..
+    } = options;
+    let portfolio = !projects.is_empty();
+    let assignments = !matches!(mode, Agents::Disabled);
+    let mut registered: Vec<Arc<Project>> = Vec::new();
+    let all = std::iter::once(("Main".to_owned(), root.to_path_buf())).chain(projects);
+    for (index, (name, path)) in all.enumerate() {
+        let root = path.canonicalize()?;
+        let pinned = portfolio || history;
+        let key = if pinned {
+            crate::checkout::identity(&root)?
+        } else {
+            String::new()
+        };
+        // A parent Git index can still track files inside a nested checkout.
+        // Never allow the parent service to query those references as its own.
+        if portfolio
+            && registered
+                .iter()
+                .any(|p| p.root.starts_with(&root) || root.starts_with(&p.root) || p.key == key)
+        {
+            return Err(io::Error::other(
+                "Project roots must be distinct and non-overlapping",
+            ));
         }
-        Some(Arc::new(service))
-    };
+        scan::check_root(&root)?;
+        let service = if !assignments && repo.is_none() && !history && !portfolio {
+            None
+        } else {
+            let socket = match &mode {
+                Agents::Socket(p) if index == 0 => Some(p.clone()),
+                _ => None,
+            };
+            let mut service = Service::new(&root, socket);
+            service.assignments = assignments;
+            if index == 0 {
+                service.repo = repo.clone()
+            }
+            if history {
+                service.history = Some(key.clone())
+            }
+            Some(Arc::new(service))
+        };
+        registered.push(Arc::new(Project {
+            name,
+            root,
+            key,
+            service,
+            pinned,
+        }));
+    }
+    Ok(registered)
+}
+
+fn serve(root: &Path, options: Options) -> io::Result<()> {
+    let port = options.port;
+    let projects = register(root, options)?;
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
     let authority = listener.local_addr()?.to_string();
     // Bound concurrent connections, including speculative browser connections.
@@ -136,7 +204,7 @@ fn serve(
                     let connection = incoming.lock().unwrap_or_else(|e| e.into_inner()).recv();
                     let Ok(mut stream) = connection else { break };
                     // A disconnected client must not stop the other workers.
-                    let _ = handle(&mut stream, &authority, &root, agents.as_ref());
+                    let _ = handle(&mut stream, &authority, &projects);
                 }
             })?;
         }
@@ -159,12 +227,7 @@ fn serve(
 }
 
 const TIMEOUT: Duration = Duration::from_secs(5);
-fn handle(
-    stream: &mut TcpStream,
-    authority: &str,
-    root: &Path,
-    agents: Option<&Arc<Service>>,
-) -> io::Result<()> {
+fn handle(stream: &mut TcpStream, authority: &str, projects: &[Arc<Project>]) -> io::Result<()> {
     stream.set_write_timeout(Some(TIMEOUT))?;
     let start = Instant::now();
     let mut buf = [0; 16384];
@@ -188,7 +251,7 @@ fn handle(
         match req.parse(&buf[..len]) {
             Ok(httparse::Status::Partial) => continue,
             Ok(httparse::Status::Complete(_)) => {
-                return route(stream, authority, root, agents, &req);
+                return route(stream, authority, projects, &req);
             }
             Err(_) => return error(stream, "400 Bad Request"),
         }
@@ -198,8 +261,7 @@ fn handle(
 fn route(
     stream: &mut TcpStream,
     authority: &str,
-    root: &Path,
-    agents: Option<&Arc<Service>>,
+    projects: &[Arc<Project>],
     req: &httparse::Request<'_, '_>,
 ) -> io::Result<()> {
     let matches_header = |name: &str, expected: &str, required: bool| {
@@ -226,22 +288,62 @@ fn route(
     if req.method != Some("GET") {
         return error(stream, "405 Method Not Allowed");
     }
-    match req.path {
-        Some("/") if agents.is_some() => respond(
+    let portfolio = projects.len() > 1;
+    if req.path == Some("/api/portfolio") && portfolio {
+        if !matches_header("X-Athanor-Request", "model", true) {
+            return error(stream, "403 Forbidden");
+        }
+        let items = projects
+            .iter()
+            .map(|p| serde_json::json!({"name":p.name,"key":p.key}))
+            .collect::<Vec<_>>();
+        return respond(
             stream,
             "200 OK",
-            "text/html; charset=utf-8",
-            include_str!("dashboard/index.html")
-                .replace(
-                    "<body>",
-                    if agents.unwrap().assignments {
-                        "<body data-project data-agents>"
-                    } else {
-                        "<body data-project>"
-                    },
-                )
-                .as_bytes(),
-        ),
+            "application/json",
+            serde_json::json!({"projects":items}).to_string().as_bytes(),
+        );
+    }
+    // Select only pre-registered checkouts. User input never becomes a path.
+    let page_key = req.path.and_then(|p| p.strip_prefix("/project/"));
+    let header = req
+        .headers
+        .iter()
+        .find(|h| h.name.eq_ignore_ascii_case("X-Athanor-Project"));
+    let project = if page_key.is_some() || header.is_some() {
+        let key = page_key.or_else(|| header.and_then(|h| std::str::from_utf8(h.value).ok()));
+        let Some(p) = projects.iter().find(|p| {
+            portfolio
+                && Some(p.key.as_str()) == key
+                && matches_header("X-Athanor-Project", &p.key, false)
+        }) else {
+            return error(stream, "404 Not Found");
+        };
+        p
+    } else {
+        &projects[0]
+    };
+    let root = &project.root;
+    let agents = project.service.as_ref();
+    match req.path {
+        Some(path) if (path == "/" || page_key.is_some()) && agents.is_some() => {
+            let mut attrs = String::from("<body data-project");
+            if agents.unwrap().assignments {
+                attrs.push_str(" data-agents")
+            }
+            if portfolio {
+                attrs.push_str(" data-portfolio")
+            }
+            attrs.push('>');
+            respond(
+                stream,
+                "200 OK",
+                "text/html; charset=utf-8",
+                include_str!("dashboard/index.html")
+                    .replace("<body>", &attrs)
+                    .as_bytes(),
+            )
+        }
         Some("/") => respond(
             stream,
             "200 OK",
@@ -259,6 +361,8 @@ fn route(
             "200 OK",
             "text/javascript; charset=utf-8",
             concat!(
+                include_str!("dashboard/portfolio.js"),
+                "\n",
                 include_str!("dashboard/activity.js"),
                 "\n",
                 include_str!("dashboard/delivery.js"),
@@ -291,6 +395,10 @@ fn route(
             if Arc::strong_count(service) > 16 {
                 return error(stream, "503 Service Unavailable");
             }
+            if !project.unchanged() {
+                return error(stream, "503 Service Unavailable");
+            }
+            let selected = Arc::clone(project);
             let service = Arc::clone(service);
             let mut socket = stream.try_clone()?;
             let key = key.to_owned();
@@ -300,6 +408,10 @@ fn route(
                 } else {
                     service.agents(&key)
                 };
+                if !selected.unchanged() {
+                    let _ = error(&mut socket, "503 Service Unavailable");
+                    return;
+                }
                 let _ = match result {
                     Some(body) => respond(&mut socket, "200 OK", "application/json", &body),
                     None => error(&mut socket, "409 Conflict"),
@@ -313,10 +425,16 @@ fn route(
             if !matches_header("X-Athanor-Request", "model", true) {
                 return error(stream, "403 Forbidden");
             }
+            if !project.unchanged() {
+                return error(stream, "503 Service Unavailable");
+            }
             let result = match (req.path, agents) {
                 (Some("/api/project"), Some(service)) => service.project(root),
                 _ => scan::model_bytes(root),
             };
+            if !project.unchanged() {
+                return error(stream, "503 Service Unavailable");
+            }
             match result {
                 Ok(body) => respond(stream, "200 OK", "application/json", &body),
                 Err(e) => {

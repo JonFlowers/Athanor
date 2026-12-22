@@ -8,7 +8,7 @@ async function loadDelivery(current) {
   renderDelivery();
   try {
     const response = await fetch("/api/delivery", {
-      headers: {"X-Athanor-Request":"model", "X-Athanor-Snapshot":current.snapshot},
+      headers: {...projectHeaders(),"X-Athanor-Request":"model", "X-Athanor-Snapshot":current.snapshot},
       cache:"no-store", mode:"same-origin", signal:AbortSignal.timeout(12000)
     });
     if (!response.ok) throw new Error();

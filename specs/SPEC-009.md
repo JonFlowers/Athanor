@@ -5,6 +5,8 @@ athanor:
   type: specification
   title: Understand activity and intervention
   depends_on: [SPEC-008]
+  github:
+    pull_request: 13
 ---
 
 # Milestone 6 · Activity and insights
