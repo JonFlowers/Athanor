@@ -179,3 +179,11 @@ body[data-project] nav { flex-wrap:wrap; row-gap:0 }
 .evidence code { color:var(--ink); font-size:13px }
 .task-link:hover { text-decoration:underline }
 @container(max-width:680px) { .extra-view { padding:16px } }
+.history-controls,.insight-pair,.change { display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin:16px 0 }
+.history-controls label { flex:1 1 160px; font-size:13px; font-weight:600 }
+.history-controls select { margin-top:5px; padding-left:12px; font-weight:400; appearance:auto }
+.insight-pair div { flex:1 1 175px; background:var(--wash); border-radius:10px; padding:14px; color:var(--muted); font-size:14px }
+.insight-pair strong { display:block; color:var(--accent); font-size:21px; margin-top:6px }
+.change { margin:0; padding:12px 0; border-top:1px solid var(--line); font-size:14px }
+.change small { margin-left:auto; color:var(--muted) }
+#clear-history { margin-top:20px }

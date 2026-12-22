@@ -54,6 +54,14 @@ Open Delivery or select a linked artefact. Review counts describe events, includ
 
 See [SPEC-008](specs/SPEC-008.md) and the [Rust lesson](learning/SPEC-008/guide.md). Run `python3 -B tests/delivery.py` after building, with the same dependencies as the agent tests. It uses a fake CLI.
 
+## Track activity over time
+
+Run `cargo run --locked -- serve . --history` and open Activity. The first complete inventory is a baseline. Refresh after editing your documents. Select a completion status to count observed transitions into it, including repeat entries. Pick an intervention status to see how long items have been observed waiting. A type filter restricts the calculation to the type at the time of each event. Missing status is distinct from a literal status named “No status”.
+
+This option saves up to 100 complete observations (timestamps, IDs, types and statuses) in local storage for the current checkout and browser origin. Use the same browser and port to resume. Other applications served on that origin can read the saved records. Use a trusted computer and choose **Clear history** before giving up the port. No collection occurs without the flag. A changed checkout identity or Rust hash implementation can start a new history. A failed read or document diagnostic skips the sample. Work between samples is unknown.
+
+See [SPEC-009](specs/SPEC-009.md) and the [Rust lesson](learning/SPEC-009/guide.md). Run `python3 -B tests/activity.py` using the dashboard test dependencies.
+
 ## Scan a checkout
 
 With Git on PATH and [Rust installed](CLOUD.md), run this from the Git working tree root in Bash or PowerShell.

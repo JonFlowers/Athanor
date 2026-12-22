@@ -314,6 +314,7 @@ async function load() {
       loadDelivery(result);
     }
     renderSnapshot(projectEnabled ? result.model : result);
+    if (result.history) { recordActivity(result); showView(); }
     if (agentsEnabled) { renderAgents(); pollAgents(); }
     byId("error").hidden = true;
     refresh.querySelector("span").textContent = "Refresh";

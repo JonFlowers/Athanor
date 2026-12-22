@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod agents;
+mod checkout;
 mod delivery;
 mod scan;
 mod serve;
